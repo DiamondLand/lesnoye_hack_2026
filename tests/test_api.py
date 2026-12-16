@@ -641,6 +641,20 @@ class TravelTest(unittest.TestCase):
         self.assertEqual(shapes.headers["cache-control"], "public, max-age=86400")
         self.assertTrue(shapes.json()["features"])
 
+        region_map = self.client.get(API + "/regions.map.json")
+        self.assertEqual(region_map.status_code, 200)
+        self.assertTrue(region_map.headers["content-type"].startswith("application/json"))
+        self.assertEqual(region_map.headers["cache-control"], "public, max-age=86400")
+        map_data = region_map.json()
+        self.assertEqual((map_data["width"], map_data["height"]), (1200, 630))
+        self.assertEqual(len(map_data["regions"]), len(shapes.json()["features"]))
+        self.assertTrue(all(row["id"] and row["d"].startswith("M") for row in map_data["regions"]))
+        self.assertTrue(
+            {"parallels", "rotate", "center", "scale", "translate"}.issubset(
+                map_data["projection"]
+            )
+        )
+
         schema = self.client.get("/openapi.json").json()
         expected = {
             "/api/v1/auth/me",

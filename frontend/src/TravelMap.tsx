@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useId } from 'react';
 import type { CSSProperties } from 'react';
-import { geoArea, geoConicConformal, geoPath } from 'd3-geo';
-import type { FeatureCollection, Feature } from 'geojson';
+import { geoConicConformal } from 'd3-geo';
 import { LocateFixed, MapPin, Minus, Plus, X } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { all, useApi, date, today } from './api';
@@ -18,25 +17,17 @@ export const mapColors = {
   friend: '#73a6b0',
   common: '#b59ac7',
 };
-/** D3 uses clockwise outer rings. Normalize GeoJSON independently of source winding. */
-function normalized(feature: Feature): Feature {
-  const geometry = feature.geometry;
-  if (geometry.type === 'Polygon' || geometry.type === 'MultiPolygon') {
-    const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates;
-    const coordinates = polygons.map((p) =>
-      geoArea({ type: 'Polygon', coordinates: p }) > 2 * Math.PI
-        ? p.map((r) => [...r].reverse())
-        : p,
-    );
-    return {
-      ...feature,
-      geometry:
-        geometry.type === 'Polygon'
-          ? { type: 'Polygon', coordinates: coordinates[0] }
-          : { type: 'MultiPolygon', coordinates },
-    };
-  }
-  return feature;
+interface RegionMapData {
+  width: number;
+  height: number;
+  projection: {
+    parallels: [number, number];
+    rotate: [number, number];
+    center: [number, number];
+    scale: number;
+    translate: [number, number];
+  };
+  regions: { id: string; d: string }[];
 }
 export interface MapMarker extends Place {
   id?: number;
@@ -126,7 +117,7 @@ export function RussiaMap({
   route?: boolean;
   label?: string;
 }) {
-  const geo = useApi<FeatureCollection>('/regions.geojson');
+  const geo = useApi<RegionMapData>('/regions.map.json');
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [hover, setHover] = useState('');
@@ -138,27 +129,14 @@ export function RussiaMap({
   );
   const generated = useMemo(() => {
     if (!geo.data) return null;
-    const normalizedGeo: FeatureCollection = {
-      ...geo.data,
-      features: geo.data.features.map(normalized),
-    };
+    const source = geo.data.projection;
     const projection = geoConicConformal()
-      .parallels([50, 70])
-      .rotate([-100, 0])
-      .center([0, 60])
-      .fitExtent(
-        [
-          [24, 24],
-          [WIDTH - 24, HEIGHT - 24],
-        ],
-        normalizedGeo,
-      );
-    const path = geoPath(projection);
-    return {
-      projection,
-      path,
-      features: normalizedGeo.features.map((f) => ({ id: String(f.id), d: path(f) || '' })),
-    };
+      .parallels(source.parallels)
+      .rotate(source.rotate)
+      .center(source.center)
+      .scale(source.scale)
+      .translate(source.translate);
+    return { projection, features: geo.data.regions };
   }, [geo.data]);
   const names = useMemo(() => new Map(regions?.map((r) => [r.region_code, r.name])), [regions]);
   const routePoints = useMemo(() => {
