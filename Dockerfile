@@ -31,10 +31,12 @@ COPY docker_entrypoint.py /usr/local/bin/docker-entrypoint.py
 RUN poetry install --only main --no-ansi \
     && addgroup --gid "${APP_GID}" app \
     && adduser --disabled-password --gecos "" --uid "${APP_UID}" --gid "${APP_GID}" app \
-    && mkdir -p /app/logs \
-    && chown -R app:app /app/logs
+    && mkdir -p /app/logs /app/data \
+    && chown -R app:app /app/logs /app/data
 
 EXPOSE 8000
 
+VOLUME ["/app/data", "/app/logs"]
+
 ENTRYPOINT ["python", "/usr/local/bin/docker-entrypoint.py"]
-CMD ["python", "-c", "from src.cli import prod; prod()"]
+CMD ["python", "-c", "from src.cli import main; main()"]

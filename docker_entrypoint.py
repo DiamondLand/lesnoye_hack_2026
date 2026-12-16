@@ -8,20 +8,22 @@ import sys
 
 
 LOG_DIR = "/app/logs"
+DATA_DIR = "/app/data"
 APP_USER = "app"
 
 
-def _chown_logs(uid: int, gid: int) -> None:
-    os.makedirs(LOG_DIR, exist_ok=True)
-    for current_dir, directories, files in os.walk(LOG_DIR, followlinks=False):
-        os.chown(current_dir, uid, gid, follow_symlinks=False)
-        for name in (*directories, *files):
-            os.chown(
-                os.path.join(current_dir, name),
-                uid,
-                gid,
-                follow_symlinks=False,
-            )
+def _chown_runtime_directories(uid: int, gid: int) -> None:
+    for path in (LOG_DIR, DATA_DIR):
+        os.makedirs(path, exist_ok=True)
+        for current_dir, directories, files in os.walk(path, followlinks=False):
+            os.chown(current_dir, uid, gid, follow_symlinks=False)
+            for name in (*directories, *files):
+                os.chown(
+                    os.path.join(current_dir, name),
+                    uid,
+                    gid,
+                    follow_symlinks=False,
+                )
 
 
 def main() -> None:
@@ -31,7 +33,7 @@ def main() -> None:
     app_user = pwd.getpwnam(APP_USER)
     if os.geteuid() == 0:
         try:
-            _chown_logs(app_user.pw_uid, app_user.pw_gid)
+            _chown_runtime_directories(app_user.pw_uid, app_user.pw_gid)
         except OSError as error:
             raise SystemExit(f"Не удалось подготовить {LOG_DIR}: {error}") from error
 
