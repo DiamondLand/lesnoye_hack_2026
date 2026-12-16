@@ -16,7 +16,7 @@ from src.schema.progress_schema import (
 )
 from src.schema.travel_schema import Latitude, Longitude, PlaceSchema, SuggestionSchema
 from src.service.achievement_service import AchievementService
-from src.service.catalog_service import REGION_FILE, catalog
+from src.service.catalog_service import REGION_FILE, REGION_MAP_FILE, catalog
 from src.service.comparison_service import ComparisonService
 from src.service.progress_service import ProgressService
 from src.utils.depends import CurrentUser
@@ -29,6 +29,19 @@ async def regions():
     return FileResponse(
         REGION_FILE,
         media_type="application/geo+json",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@router.get(
+    "/regions.map.json",
+    response_class=FileResponse,
+    summary="Упрощённые спроецированные контуры регионов для карты",
+)
+async def region_map():
+    return FileResponse(
+        REGION_MAP_FILE,
+        media_type="application/json",
         headers={"Cache-Control": "public, max-age=86400"},
     )
 

@@ -11,6 +11,7 @@ from src.schema.travel_schema import LocationSchema, PlaceSchema, SuggestionSche
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 REGION_FILE = DATA / "regions.geojson"
+REGION_MAP_FILE = DATA / "regions-map.json"
 COLLECTION_DEFINITIONS = json.loads((DATA / "collections.json").read_text(encoding="utf-8"))
 COLLECTIONS = {item["key"]: item["name"] for item in COLLECTION_DEFINITIONS}
 

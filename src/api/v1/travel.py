@@ -3,6 +3,7 @@ from fastapi import APIRouter, Query, status
 from src.schema.travel_schema import (
     RouteSchema,
     TripCreateSchema,
+    TripReorderSchema,
     TripSchema,
     TripUpdateSchema,
     VisitCreateSchema,
@@ -88,6 +89,15 @@ async def get_trip(trip_id: int, user: CurrentUser):
 @router.patch("/trips/{trip_id}", response_model=TripSchema, summary="Изменить поездку")
 async def update_trip(trip_id: int, schema: TripUpdateSchema, user: CurrentUser):
     return await TripService.update(user.id, trip_id, schema)
+
+
+@router.put(
+    "/trips/{trip_id}/order",
+    status_code=204,
+    summary="Изменить порядок мест в поездке",
+)
+async def reorder_trip(trip_id: int, schema: TripReorderSchema, user: CurrentUser):
+    await TripService.reorder(user.id, trip_id, schema.visit_ids)
 
 
 @router.delete("/trips/{trip_id}", status_code=204, summary="Удалить поездку, сохранив записи")

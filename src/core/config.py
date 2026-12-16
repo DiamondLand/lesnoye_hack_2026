@@ -38,6 +38,18 @@ def _boolean(name: str) -> bool:
     raise RuntimeError(f"{name} должна содержать true или false")
 
 
+def _optional_boolean(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    value = raw.strip().lower()
+    if value in {"1", "true", "yes", "on"}:
+        return True
+    if value in {"0", "false", "no", "off"}:
+        return False
+    raise RuntimeError(f"{name} должна содержать true или false")
+
+
 def _csv(name: str) -> tuple[str, ...]:
     values = tuple(value.strip() for value in _required(name).split(",") if value.strip())
     if not values:
@@ -102,6 +114,8 @@ if SMTP_SECURITY not in {"ssl", "starttls"}:
 
 # В режиме разработки письмо можно прочитать локально без почтового сервера.
 MAIL_OUTBOX = PROJECT_ROOT / ".outbox"
+# Временный флаг для локальной отладки: печатать коды подтверждения в консоль.
+MAIL_CODE_TO_CONSOLE = _optional_boolean("MAIL_CODE_TO_CONSOLE")
 
 DATABASE_MODULES = [
     "src.database.auth_models",

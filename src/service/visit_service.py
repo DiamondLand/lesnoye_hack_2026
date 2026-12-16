@@ -84,6 +84,14 @@ async def _ensure_unique_place(user_id: int, values: dict, exclude_id: int | Non
         )
 
 
+async def _next_position(user_id: int, trip_id: int, exclude_id: int | None = None) -> int:
+    query = VisitORM.filter(user_id=user_id, trip_id=trip_id, is_deleted=False)
+    if exclude_id is not None:
+        query = query.exclude(id=exclude_id)
+    last = await query.order_by("-position").first()
+    return last.position + 1 if last else 0
+
+
 async def _values(user_id: int, schema: VisitUpdateSchema) -> dict:
     data = schema.model_dump(exclude_unset=True, exclude={"location", "photo_ids"})
     if schema.location:
@@ -105,6 +113,8 @@ class VisitService:
         async with in_transaction():
             values = await _values(user_id, schema)
             await _ensure_unique_place(user_id, values)
+            if schema.trip_id and "position" not in schema.model_fields_set:
+                values["position"] = await _next_position(user_id, schema.trip_id)
             visit = await VisitORM.create(user_id=user_id, **values)
             if schema.photo_ids:
                 await _set_photos(visit, schema.photo_ids)
@@ -156,6 +166,14 @@ class VisitService:
                 raise VisitNotFoundException
             if schema.location:
                 await _ensure_unique_place(user_id, values, exclude_id=visit.id)
+            if (
+                schema.trip_id
+                and schema.trip_id != visit.trip_id
+                and "position" not in schema.model_fields_set
+            ):
+                values["position"] = await _next_position(
+                    user_id, schema.trip_id, exclude_id=visit.id
+                )
             for key, value in values.items():
                 setattr(visit, key, value)
             if schema.photo_ids is not None:
