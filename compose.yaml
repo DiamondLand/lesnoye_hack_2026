@@ -1,3 +1,27 @@
+x-punktir-environment: &punktir-environment
+  APP_ENV: DEV
+  APP_TITLE: "Пунктир"
+  APP_DESCRIPTION: "Карта путешествий и дневник впечатлений"
+  APP_VERSION: "0.1.0"
+  APP_HOST: 0.0.0.0
+  APP_PORT: 8000
+  APP_RELOAD: "false"
+  APP_WORKERS: "1"
+  APP_DOCS_ENABLED: "false"
+  UVICORN_LOG_LEVEL: info
+  PROXY_PREFIX: /
+  CORS_ALLOW_ORIGINS: "http://localhost:8000,http://127.0.0.1:8000"
+  CORS_ALLOW_CREDENTIALS: "true"
+  CORS_ALLOW_METHODS: "GET,POST,PUT,PATCH,DELETE,OPTIONS"
+  CORS_ALLOW_HEADERS: "Authorization,Content-Type"
+  DATABASE_URL: sqlite:///app/data/db.sqlite3
+  LOG_DIR: /app/logs
+  LOG_LEVEL: INFO
+  FILE_LOG_LEVEL: INFO
+  SQL_LOG_LEVEL: WARNING
+  LOG_MAX_BYTES: "5242880"
+  LOG_BACKUP_COUNT: "3"
+
 services:
   punktir:
     build:
@@ -6,44 +30,9 @@ services:
         APP_UID: "${APP_UID:-1000}"
         APP_GID: "${APP_GID:-1000}"
     image: punktir:local
-    environment:
-      APP_ENV: DEV
-      APP_TITLE: "Пунктир"
-      APP_DESCRIPTION: "Карта путешествий и дневник впечатлений"
-      APP_VERSION: "0.1.0"
-      APP_HOST: 0.0.0.0
-      APP_PORT: 8000
-      APP_RELOAD: "false"
-      APP_WORKERS: "1"
-      APP_DOCS_ENABLED: "false"
-      UVICORN_LOG_LEVEL: info
-      PROXY_PREFIX: /
-      CORS_ALLOW_ORIGINS: "http://localhost:8000,http://127.0.0.1:8000"
-      CORS_ALLOW_CREDENTIALS: "true"
-      CORS_ALLOW_METHODS: "GET,POST,PUT,PATCH,DELETE,OPTIONS"
-      CORS_ALLOW_HEADERS: "Authorization,Content-Type"
-      DATABASE_URL: sqlite:///app/data/db.sqlite3
-      LOG_DIR: /app/logs
-      LOG_LEVEL: INFO
-      FILE_LOG_LEVEL: INFO
-      SQL_LOG_LEVEL: WARNING
-      LOG_MAX_BYTES: "5242880"
-      LOG_BACKUP_COUNT: "3"
-      SECRET_KEY: "${SECRET_KEY:-change-this-local-secret-before-publishing}"
-      ACCESS_TOKEN_EXPIRE_MINUTES: "43200"
-      MAIL_CODE_TO_CONSOLE: "${MAIL_CODE_TO_CONSOLE:-true}"
-      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
-      TELEGRAM_CLIENT_ID: "${TELEGRAM_CLIENT_ID:-}"
-      TELEGRAM_CLIENT_SECRET: "${TELEGRAM_CLIENT_SECRET:-}"
-      SMTP_HOST: "${SMTP_HOST:-}"
-      SMTP_PORT: "${SMTP_PORT:-587}"
-      SMTP_SECURITY: "${SMTP_SECURITY:-starttls}"
-      SMTP_USER: "${SMTP_USER:-}"
-      SMTP_PASSWORD: "${SMTP_PASSWORD:-}"
-      SMTP_FROM: "${SMTP_FROM:-noreply@localhost}"
-      ANALYTICS_EXPORT_TOKEN: "${ANALYTICS_EXPORT_TOKEN:-}"
-      ANALYTICS_MIN_GROUP_SIZE: "${ANALYTICS_MIN_GROUP_SIZE:-5}"
-      ROUTING_URL: "${ROUTING_URL:-https://routing.openstreetmap.de/routed-car}"
+    env_file:
+      - .env.dev
+    environment: *punktir-environment
     ports:
       - "${APP_PORT_HOST:-8000}:8000"
     volumes:
@@ -56,6 +45,28 @@ services:
       timeout: 5s
       retries: 5
       start_period: 25s
+
+  telegram-bot:
+    image: punktir:local
+    env_file:
+      - .env.dev
+    environment: *punktir-environment
+    command:
+      - sh
+      - -c
+      - >-
+        if [ -z "$$TELEGRAM_BOT_TOKEN" ]; then
+        echo "TELEGRAM_BOT_TOKEN is empty, Telegram bot is waiting for configuration";
+        exec sleep infinity;
+        fi;
+        exec python telegram_bot.py
+    depends_on:
+      punktir:
+        condition: service_healthy
+    volumes:
+      - punktir-data:/app/data
+      - punktir-logs:/app/logs
+    restart: unless-stopped
 
 volumes:
   punktir-data:
