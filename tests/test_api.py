@@ -78,6 +78,12 @@ class TravelTest(unittest.TestCase):
         self.enterContext(
             patch("src.api.v1.auth.send_confirmation_code", namespace["send_confirmation_code"])
         )
+        self.enterContext(
+            patch(
+                "src.service.auth_service.send_confirmation_code",
+                namespace["send_confirmation_code"],
+            )
+        )
         self.mail = self.enterContext(patch("src.utils.confirmation.MailService.send_code"))
         self.client.headers.pop("Authorization", None)
 
@@ -90,6 +96,12 @@ class TravelTest(unittest.TestCase):
     def code(self, email, purpose="register"):
         self.mail.reset_mock()
         self.call("POST", "/auth/code", json={"email": email, "purpose": purpose})
+        self.mail.assert_called_once()
+        return self.mail.call_args.args[-1]
+
+    def action_code(self, path, **kwargs):
+        self.mail.reset_mock()
+        self.call("POST", path, **kwargs)
         self.mail.assert_called_once()
         return self.mail.call_args.args[-1]
 
@@ -171,6 +183,14 @@ class TravelTest(unittest.TestCase):
                 "password": "Test-pass-25",
             },
         )
+
+    def test_rate_limit_on_code_requests(self):
+        email = "rate_limited@example.org"
+        for _ in range(5):
+            self.code(email)
+        self.mail.reset_mock()
+        self.call("POST", "/auth/code", 429, json={"email": email, "purpose": "register"})
+        self.mail.assert_not_called()
 
     def test_hashlib_passwords(self):
         first = hash_password("Test-pass-25")
@@ -929,6 +949,422 @@ class TravelTest(unittest.TestCase):
         self.assertTrue(
             next(a for a in self.call("GET", "/achievements") if a["key"] == "first")["unlocked"]
         )
+
+    def test_password_change_with_confirmation(self):
+        session = self.register("pwd_change_user")
+        email = session["user"]["email"]
+        self.client.headers.pop("Authorization", None)
+        self.call("POST", "/auth/password/change/code", 401)
+        self.call(
+            "POST",
+            "/auth/password/change",
+            401,
+            json={
+                "current_password": "Test-pass-25",
+                "new_password": "New-pass-25",
+                "code": "123456",
+            },
+        )
+        self.use(session)
+        self.call(
+            "POST",
+            "/auth/password/change",
+            400,
+            json={
+                "current_password": "Test-pass-25",
+                "new_password": "New-pass-25",
+                "code": "123456",
+            },
+        )
+        # Неверный текущий пароль не расходует код.
+        code = self.action_code("/auth/password/change/code")
+        self.mail.assert_called_with(email, "password_change", code)
+        self.call(
+            "POST",
+            "/auth/password/change",
+            401,
+            json={
+                "current_password": "Wrong-pass-25",
+                "new_password": "New-pass-25",
+                "code": code,
+            },
+        )
+        self.call(
+            "POST",
+            "/auth/password/change",
+            400,
+            json={
+                "current_password": "Test-pass-25",
+                "new_password": "New-pass-25",
+                "code": f"{(int(code) + 1) % 1000000:06}",
+            },
+        )
+        # Код восстановления с другим назначением не подходит для смены пароля.
+        recovery = self.code(email, "password")
+        self.call(
+            "POST",
+            "/auth/password/change",
+            400,
+            json={
+                "current_password": "Test-pass-25",
+                "new_password": "New-pass-25",
+                "code": recovery,
+            },
+        )
+        changed = self.call(
+            "POST",
+            "/auth/password/change",
+            json={
+                "current_password": "Test-pass-25",
+                "new_password": "New-pass-25",
+                "code": code,
+            },
+        )
+        self.assertNotEqual(changed["access_token"], session["access_token"])
+        self.use(session)
+        self.call("GET", "/auth/me", 401)
+        self.use(changed)
+        self.assertEqual(self.call("GET", "/auth/me")["email"], email)
+        self.call(
+            "POST",
+            "/auth/password/change",
+            400,
+            json={
+                "current_password": "New-pass-25",
+                "new_password": "Other-pass-25",
+                "code": code,
+            },
+        )
+        self.call(
+            "POST",
+            "/auth/login",
+            401,
+            json={"email": email, "password": "Test-pass-25"},
+        )
+        fresh = self.call(
+            "POST",
+            "/auth/login",
+            json={"email": email, "password": "New-pass-25"},
+        )
+        self.assertEqual(fresh["user"]["id"], session["user"]["id"])
+
+    def test_profile_editing_avatar_email_and_deletion(self):
+        session = self.register("profile_user")
+        email = session["user"]["email"]
+        me = self.call("GET", "/auth/me")
+        self.assertIsNone(me["display_name"])
+        self.assertIsNone(me["bio"])
+        self.assertIsNone(me["home_region_code"])
+        self.assertFalse(me["has_avatar"])
+
+        updated = self.call(
+            "PATCH",
+            "/auth/me",
+            json={
+                "display_name": "Иван",
+                "bio": "Люблю горы",
+                "home_region_code": "RU-MOW",
+            },
+        )
+        self.assertEqual(updated["display_name"], "Иван")
+        self.assertEqual(updated["bio"], "Люблю горы")
+        self.assertEqual(updated["home_region_code"], "RU-MOW")
+        self.call("PATCH", "/auth/me", json={"home_region_code": "NOPE"}, expected=422)
+        self.call("PATCH", "/auth/me", json={"display_name": "   "}, expected=422)
+        self.call("PATCH", "/auth/me", json={"gender": "m"}, expected=422)
+        cleared = self.call("PATCH", "/auth/me", json={"bio": None, "display_name": None})
+        self.assertIsNone(cleared["bio"])
+        self.assertIsNone(cleared["display_name"])
+
+        self.call("PUT", "/auth/me/avatar", 422, files={"file": ("bad.png", b"bad")})
+        picture_bytes = picture()
+        uploaded = self.call(
+            "PUT",
+            "/auth/me/avatar",
+            200,
+            files={"file": ("avatar.jpg", picture_bytes, "image/jpeg")},
+        )
+        self.assertTrue(uploaded["has_avatar"])
+        avatar = self.client.get(API + "/auth/me/avatar")
+        self.assertEqual(avatar.status_code, 200)
+        self.assertEqual(avatar.headers["content-type"], "image/jpeg")
+        self.assertEqual(avatar.headers["cache-control"], "private, no-store")
+        self.assertFalse(Image.open(BytesIO(avatar.content)).getexif())
+        self.call("DELETE", "/auth/me/avatar", 204)
+        self.assertFalse(self.call("GET", "/auth/me")["has_avatar"])
+        self.call("GET", "/auth/me/avatar", 404)
+
+        taken = self.register("email_taken")
+        self.use(session)
+        self.call(
+            "POST",
+            "/auth/email/change/code",
+            409,
+            json={"new_email": taken["user"]["email"]},
+        )
+        self.call(
+            "POST",
+            "/auth/email/change/code",
+            422,
+            json={"new_email": email},
+        )
+        new_email = "profile_user_new@example.org"
+        code = self.action_code(
+            "/auth/email/change/code", json={"new_email": new_email}
+        )
+        self.mail.assert_called_with(new_email, "email_change", code)
+        self.call(
+            "POST",
+            "/auth/email/change",
+            401,
+            json={
+                "new_email": new_email,
+                "password": "Wrong-pass-25",
+                "code": code,
+            },
+        )
+        self.call(
+            "POST",
+            "/auth/email/change",
+            400,
+            json={
+                "new_email": new_email,
+                "password": "Test-pass-25",
+                "code": f"{(int(code) + 1) % 1000000:06}",
+            },
+        )
+        changed = self.call(
+            "POST",
+            "/auth/email/change",
+            json={
+                "new_email": new_email,
+                "password": "Test-pass-25",
+                "code": code,
+            },
+        )
+        self.assertEqual(changed["email"], new_email)
+        self.assertEqual(self.call("GET", "/auth/me")["email"], new_email)
+        self.call(
+            "POST",
+            "/auth/login",
+            401,
+            json={"email": email, "password": "Test-pass-25"},
+        )
+        self.call(
+            "POST",
+            "/auth/login",
+            json={"email": new_email, "password": "Test-pass-25"},
+        )
+
+        # Удаление аккаунта по коду с последующим освобождением почты.
+        delete_code = self.action_code("/auth/delete/code")
+        self.call("DELETE", "/auth/me", 400, json={"code": "000000"})
+        self.call(
+            "DELETE",
+            "/auth/me",
+            401,
+            json={"password": "Wrong-pass-25"},
+        )
+        self.call("DELETE", "/auth/me", 204, json={"code": delete_code})
+        self.call("GET", "/auth/me", 401)
+        self.call(
+            "POST",
+            "/auth/login",
+            401,
+            json={"email": new_email, "password": "Test-pass-25"},
+        )
+        self.register("profile_user")  # Старая почта снова свободна.
+        self.client.headers.pop("Authorization", None)
+        self.call("POST", "/auth/delete/code", 401)
+
+    def test_session_management(self):
+        first = self.register("sessions_user")
+        email = first["user"]["email"]
+        second = self.call(
+            "POST",
+            "/auth/login",
+            json={"email": email, "password": "Test-pass-25"},
+            headers={"User-Agent": "SecondBrowser/1.0"},
+        )
+        self.use(first)
+        sessions = self.call("GET", "/auth/sessions")
+        self.assertEqual(len(sessions), 2)
+        self.assertEqual(sum(item["current"] for item in sessions), 1)
+        current = next(item for item in sessions if item["current"])
+        other = next(item for item in sessions if not item["current"])
+        self.assertIsNotNone(current["last_used_at"])
+        self.assertIsNotNone(other["expires_at"])
+        self.assertEqual(other["user_agent"], "SecondBrowser/1.0")
+
+        self.call("POST", "/auth/logout/current", 204)
+        self.call("GET", "/auth/me", 401)
+        self.use(second)
+        active = self.call("GET", "/auth/sessions")
+        self.assertEqual(len(active), 1)
+        self.assertTrue(active[0]["current"])
+        second_session_id = active[0]["id"]
+
+        self.register("sessions_other")
+        self.call("DELETE", f"/auth/sessions/{second_session_id}", 404)
+        self.use(second)
+        self.assertEqual(self.call("GET", "/auth/me")["email"], email)
+        self.call("DELETE", f"/auth/sessions/{second_session_id}", 204)
+        self.call("GET", "/auth/me", 401)
+        self.use(self.call(
+            "POST",
+            "/auth/login",
+            json={"email": "sessions_other@example.org", "password": "Test-pass-25"},
+        ))
+        self.call("DELETE", "/auth/sessions/999999", 404)
+
+        third = self.call(
+            "POST",
+            "/auth/login",
+            json={"email": "sessions_other@example.org", "password": "Test-pass-25"},
+        )
+        fourth = self.call(
+            "POST",
+            "/auth/login",
+            json={"email": "sessions_other@example.org", "password": "Test-pass-25"},
+        )
+        self.use(third)
+        self.call("POST", "/auth/logout", 204)
+        self.use(third)
+        self.call("GET", "/auth/me", 401)
+        self.use(fourth)
+        self.call("GET", "/auth/me", 401)
+        self.call("GET", "/auth/sessions", 401)
+
+    def test_persistent_achievements_and_seen(self):
+        self.register("achievements_user")
+        items = self.call("GET", "/achievements")
+        self.assertEqual(len(items), 7)
+        self.assertTrue(all(not item["unlocked"] for item in items))
+        self.assertTrue(all(item["unlocked_at"] is None for item in items))
+        self.assertTrue(all(not item["seen"] for item in items))
+        self.assertEqual(
+            self.call("GET", "/achievements/summary"),
+            {"unlocked": 0, "total": 7, "unseen": 0},
+        )
+        visit = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": "landmark:red-square"},
+                "visited_on": "2025-02-01",
+            },
+        )
+        items = self.call("GET", "/achievements")
+        first = next(item for item in items if item["key"] == "first")
+        self.assertTrue(first["unlocked"])
+        self.assertIsNotNone(first["unlocked_at"])
+        self.assertFalse(first["seen"])
+        unlocked_at = first["unlocked_at"]
+        self.assertEqual(
+            self.call("GET", "/achievements/summary"),
+            {"unlocked": 1, "total": 7, "unseen": 1},
+        )
+        self.assertEqual(
+            next(item for item in self.call("GET", "/achievements") if item["key"] == "first")[
+                "unlocked_at"
+            ],
+            unlocked_at,
+        )
+        self.call("POST", "/achievements/seen", 422, json={"keys": ["unknown"]})
+        self.call("POST", "/achievements/seen", 204, json={"keys": ["first"]})
+        self.assertTrue(
+            next(item for item in self.call("GET", "/achievements") if item["key"] == "first")[
+                "seen"
+            ]
+        )
+        self.assertEqual(
+            self.call("GET", "/achievements/summary"),
+            {"unlocked": 1, "total": 7, "unseen": 0},
+        )
+
+        # Достижение остаётся полученным после удаления посещения.
+        self.call("DELETE", f"/visits/{visit['id']}", 204)
+        items = self.call("GET", "/achievements")
+        first = next(item for item in items if item["key"] == "first")
+        self.assertTrue(first["unlocked"])
+        self.assertEqual(first["current"], 0)
+        self.assertEqual(first["unlocked_at"], unlocked_at)
+
+        # Второе достижение и отметка всех просмотренными.
+        for landmark in (
+            "landmark:moscow-kremlin",
+            "landmark:hermitage",
+            "landmark:kizhi",
+        ):
+            self.call(
+                "POST",
+                "/visits",
+                201,
+                json={
+                    "location": {"place_id": landmark},
+                    "visited_on": "2025-02-02",
+                },
+            )
+        items = {item["key"]: item for item in self.call("GET", "/achievements")}
+        self.assertTrue(items["landmarks"]["unlocked"])
+        self.assertFalse(items["landmarks"]["seen"])
+        self.call("POST", "/achievements/seen", 204, json={})
+        self.assertEqual(
+            self.call("GET", "/achievements/summary"),
+            {"unlocked": 2, "total": 7, "unseen": 0},
+        )
+
+    def test_settings_summary_and_export(self):
+        self.register("settings_user")
+        settings = self.call("GET", "/settings")
+        self.assertEqual(
+            settings,
+            {
+                "language": "ru",
+                "map_theme": "light",
+                "email_notifications": True,
+                "private_profile": False,
+            },
+        )
+        changed = self.call(
+            "PATCH",
+            "/settings",
+            json={"map_theme": "dark", "email_notifications": False},
+        )
+        self.assertEqual(changed["map_theme"], "dark")
+        self.assertFalse(changed["email_notifications"])
+        self.call("PATCH", "/settings", json={"map_theme": "neon"}, expected=422)
+        self.call("PATCH", "/settings", json={"language": None}, expected=422)
+
+        summary = self.call("GET", "/profile/summary")
+        self.assertEqual(summary["user"]["email"], "settings_user@example.org")
+        self.assertEqual(summary["stats"]["visits"], 0)
+        self.assertEqual(summary["achievements"]["total"], 7)
+        self.assertEqual(summary["collections"]["total"], 5)
+
+        trip = self.call("POST", "/trips", 201, json={"title": "Поездка"})
+        visit = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": "landmark:red-square"},
+                "visited_on": "2025-01-01",
+                "trip_id": trip["id"],
+            },
+        )
+        photo = self.call(
+            "POST", "/photos", 201, files={"file": ("exp.jpg", picture(False))}
+        )
+        exported = self.call("GET", "/profile/export")
+        self.assertEqual(exported["user"]["email"], "settings_user@example.org")
+        self.assertEqual(exported["settings"]["map_theme"], "dark")
+        self.assertEqual([item["id"] for item in exported["visits"]], [visit["id"]])
+        self.assertEqual([item["id"] for item in exported["trips"]], [trip["id"]])
+        self.assertEqual([item["id"] for item in exported["photos"]], [photo["id"]])
+        summary = self.call("GET", "/profile/summary")
+        self.assertEqual(summary["achievements"]["unlocked"], 1)
 
 
 class MailTest(unittest.TestCase):

@@ -7,11 +7,20 @@ from pydantic import (
     EmailStr,
     Field,
     SecretStr,
+    StringConstraints,
     field_validator,
     model_validator,
 )
 
 Password = Annotated[SecretStr, Field(min_length=8, max_length=128)]
+DisplayName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)
+]
+Bio = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
+RegionCode = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8)
+]
+Code = Annotated[str, StringConstraints(pattern=r"^[0-9]{6}$")]
 
 
 class InputSchema(BaseModel):
@@ -32,7 +41,7 @@ class CodeRequestSchema(EmailSchema):
 
 
 class CodeSchema(EmailSchema):
-    code: str = Field(pattern=r"^[0-9]{6}$")
+    code: Code
 
 
 class TelegramSchema(InputSchema):
@@ -67,6 +76,37 @@ class PasswordSchema(CodeSchema):
     new_password: Password
 
 
+class PasswordChangeSchema(InputSchema):
+    current_password: Password
+    new_password: Password
+    code: Code
+
+
+class EmailChangeRequestSchema(InputSchema):
+    new_email: EmailStr = Field(max_length=254)
+
+    @field_validator("new_email")
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        return value.lower()
+
+
+class EmailChangeSchema(EmailChangeRequestSchema):
+    password: Password
+    code: Code
+
+
+class DeleteAccountSchema(InputSchema):
+    password: Password | None = None
+    code: Code | None = None
+
+    @model_validator(mode="after")
+    def check_confirmation(self):
+        if bool(self.password) == bool(self.code):
+            raise ValueError("Укажите пароль или код подтверждения")
+        return self
+
+
 class UserSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -74,6 +114,16 @@ class UserSchema(BaseModel):
     email: str
     telegram_id: int | None
     created_at: datetime
+    display_name: str | None = None
+    bio: str | None = None
+    home_region_code: str | None = None
+    has_avatar: bool = False
+
+
+class UserUpdateSchema(InputSchema):
+    display_name: DisplayName | None = None
+    bio: Bio | None = None
+    home_region_code: RegionCode | None = None
 
 
 class SessionSchema(BaseModel):
@@ -81,3 +131,36 @@ class SessionSchema(BaseModel):
     token_type: str = "bearer"
     expires_at: datetime
     user: UserSchema
+
+
+class AuthSessionSchema(BaseModel):
+    id: int
+    current: bool
+    user_agent: str | None
+    ip: str | None
+    created_at: datetime
+    last_used_at: datetime | None
+    expires_at: datetime
+
+
+class SettingsSchema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    language: str
+    map_theme: str
+    email_notifications: bool
+    private_profile: bool
+
+
+class SettingsUpdateSchema(InputSchema):
+    language: str | None = Field(default=None, min_length=2, max_length=8, pattern=r"^[a-z]+$")
+    map_theme: Literal["light", "dark", "system"] | None = None
+    email_notifications: bool | None = None
+    private_profile: bool | None = None
+
+    @field_validator("language", "map_theme", "email_notifications", "private_profile")
+    @classmethod
+    def check_not_null(cls, value):
+        if value is None:
+            raise ValueError("Поле нельзя обнулить")
+        return value

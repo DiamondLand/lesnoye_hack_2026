@@ -11,6 +11,7 @@ from src.database.auth_models import EmailCodeORM, UserORM
 from src.schema.auth_schema import CodeSchema
 from src.service.mail_service import MailService
 from src.utils.generator import generate_temp_code
+from src.utils.rate_limit import enforce_rate_limit
 
 
 def _code_hash(email: str, purpose: str, code: str) -> str:
@@ -19,12 +20,26 @@ def _code_hash(email: str, purpose: str, code: str) -> str:
     ).hexdigest()
 
 
+PURPOSE_REQUIRES_EXISTING_USER = {
+    "register": False,
+    "password": True,
+    "password_change": True,
+    "delete_account": True,
+    "email_change": False,
+}
+
+
 async def send_confirmation_code(email: str, purpose: str) -> dict[str, str] | str:
     """Создать код, сохранить его и отправить на почту."""
     result = {"message": "Если действие доступно, код отправлен на почту"}
+    if purpose not in PURPOSE_REQUIRES_EXISTING_USER:
+        raise ValueError(f"Неизвестное назначение кода: {purpose}")
     exists = await UserORM.filter(email=email, is_deleted=False).exists()
-    if exists != (purpose == "password"):
+    if exists != PURPOSE_REQUIRES_EXISTING_USER[purpose]:
         return result
+    await enforce_rate_limit(
+        "code", f"{email}:{purpose}", limit=5, window=timedelta(minutes=15)
+    )
 
     code = generate_temp_code()
     encoded = _code_hash(email, purpose, code)

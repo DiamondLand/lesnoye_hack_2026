@@ -1,8 +1,8 @@
-from datetime import date
+from datetime import date, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from src.schema.travel_schema import PlaceSchema
+from src.schema.travel_schema import InputSchema, PlaceSchema
 
 
 class RegionSchema(BaseModel):
@@ -60,6 +60,18 @@ class AchievementSchema(BaseModel):
     current: int
     target: int
     unlocked: bool
+    unlocked_at: datetime | None = None
+    seen: bool = False
+
+
+class AchievementSeenSchema(InputSchema):
+    keys: list[str] | None = Field(default=None, max_length=100)
+
+
+class AchievementSummarySchema(BaseModel):
+    unlocked: int
+    total: int
+    unseen: int
 
 
 class StampSchema(BaseModel):

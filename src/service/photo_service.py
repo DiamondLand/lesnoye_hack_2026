@@ -20,6 +20,9 @@ from src.utils.exception import PhotoNotFoundException
 
 MAX_BYTES = 12 * 1024 * 1024
 MAX_PIXELS = 32_000_000
+MAX_AVATAR_BYTES = 2 * 1024 * 1024
+MAX_AVATAR_PIXELS = 4_000_000
+AVATAR_SIZE = 1024
 PHOTO_FIELDS = ("id", "visit_id", "latitude", "longitude", "taken_at", "created_at")
 
 
@@ -59,15 +62,19 @@ def _metadata(image: Image.Image) -> dict:
     return result
 
 
-def _prepare_image(data: bytes) -> dict:
+def _prepare_image(
+    data: bytes, *, max_pixels: int = MAX_PIXELS, size: int = 2560
+) -> dict:
     """Проверить реальный формат и сохранить копию без исходных метаданных."""
     try:
         with Image.open(BytesIO(data), formats=["JPEG", "PNG", "WEBP"]) as image:
-            if image.width * image.height > MAX_PIXELS:
-                raise HTTPException(413, "Изображение больше 32 мегапикселей")
+            if image.width * image.height > max_pixels:
+                raise HTTPException(
+                    413, f"Изображение больше {max_pixels // 1_000_000} мегапикселей"
+                )
             image.load()
             metadata = _metadata(image)
-            image.thumbnail((2560, 2560))
+            image.thumbnail((size, size))
             preview = ImageOps.exif_transpose(image).convert("RGB")
             preview.info.clear()
             buffer = BytesIO()
@@ -85,6 +92,11 @@ def _prepare_image(data: bytes) -> dict:
         OverflowError,
     ) as exc:
         raise HTTPException(422, "Ожидается изображение JPEG, PNG или WebP") from exc
+
+
+def prepare_avatar(data: bytes) -> bytes:
+    """Подготовить аватар: проверить формат и уменьшить до 1024 px без EXIF."""
+    return _prepare_image(data, max_pixels=MAX_AVATAR_PIXELS, size=AVATAR_SIZE)["image"]
 
 
 def _serialize_photo(data: dict) -> dict:

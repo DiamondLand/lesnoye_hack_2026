@@ -6,12 +6,15 @@ from fastapi.responses import FileResponse
 
 from src.schema.progress_schema import (
     AchievementSchema,
+    AchievementSeenSchema,
+    AchievementSummarySchema,
     CollectionSchema,
     MapSchema,
     StampSchema,
     StatisticsSchema,
 )
 from src.schema.travel_schema import Latitude, Longitude, PlaceSchema, SuggestionSchema
+from src.service.achievement_service import AchievementService
 from src.service.catalog_service import REGION_FILE, catalog
 from src.service.progress_service import ProgressService
 from src.utils.depends import CurrentUser
@@ -70,8 +73,25 @@ async def passport(user: CurrentUser):
 
 @router.get("/achievements", response_model=list[AchievementSchema], summary="Достижения и цели")
 async def achievements(user: CurrentUser):
-    progress = await ProgressService.load(user.id)
-    return progress.achievements()
+    return await AchievementService.list_for_user(user.id)
+
+
+@router.get(
+    "/achievements/summary",
+    response_model=AchievementSummarySchema,
+    summary="Краткая сводка по достижениям",
+)
+async def achievements_summary(user: CurrentUser):
+    return await AchievementService.summary(user.id)
+
+
+@router.post(
+    "/achievements/seen",
+    status_code=204,
+    summary="Отметить достижения просмотренными",
+)
+async def achievements_seen(schema: AchievementSeenSchema, user: CurrentUser):
+    await AchievementService.mark_seen(user.id, schema.keys)
 
 
 @router.get(

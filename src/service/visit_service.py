@@ -6,6 +6,7 @@ from tortoise.transactions import in_transaction
 
 from src.database.travel_models import PhotoORM, TripORM, VisitORM
 from src.schema.travel_schema import VisitCreateSchema, VisitSchema, VisitUpdateSchema
+from src.service.achievement_service import AchievementService
 from src.service.catalog_service import catalog
 from src.utils.exception import TripNotFoundException, VisitNotFoundException
 
@@ -73,7 +74,9 @@ class VisitService:
             visit = await VisitORM.create(user_id=user_id, **await _values(user_id, schema))
             if schema.photo_ids:
                 await _set_photos(visit, schema.photo_ids)
-            return (await _serialize_visits(user_id, [visit]))[0]
+            result = (await _serialize_visits(user_id, [visit]))[0]
+        await AchievementService.sync(user_id)
+        return result
 
     @staticmethod
     async def list_all(
@@ -122,7 +125,9 @@ class VisitService:
             if schema.photo_ids is not None:
                 await _set_photos(visit, schema.photo_ids)
             await visit.save()
-            return (await _serialize_visits(user_id, [visit]))[0]
+            result = (await _serialize_visits(user_id, [visit]))[0]
+        await AchievementService.sync(user_id)
+        return result
 
     @staticmethod
     async def delete(user_id: int, visit_id: int) -> None:
@@ -137,3 +142,4 @@ class VisitService:
             await _set_photos(visit, [])
             visit.is_deleted = True
             await visit.save()
+        await AchievementService.sync(user_id)
