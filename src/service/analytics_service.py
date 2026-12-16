@@ -279,7 +279,7 @@ class AnalyticsService:
 
     @staticmethod
     async def _dataset(date_from: date | None, date_to: date | None) -> dict:
-        query = VisitORM.filter(is_deleted=False)
+        query = VisitORM.filter(is_deleted=False, planned=False)
         if date_from:
             query = query.filter(visited_on__gte=date_from)
         if date_to:

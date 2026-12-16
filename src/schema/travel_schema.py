@@ -83,15 +83,26 @@ class VisitUpdateSchema(InputSchema):
 
 class VisitCreateSchema(VisitUpdateSchema):
     location: LocationSchema
-    visited_on: date
+    visited_on: date | None = None
+    planned: bool = False
     position: int = Field(default=0, ge=0, le=100000)
     emotions: list[Emotion] = Field(default_factory=list, max_length=12)
     photo_ids: list[Annotated[int, Field(ge=1)]] = Field(default_factory=list, max_length=30)
+
+    @model_validator(mode="after")
+    def check_planned(self):
+        if self.planned:
+            if self.trip_id is None:
+                raise ValueError("Укажите поездку для места маршрута")
+        elif self.visited_on is None:
+            raise ValueError("Укажите дату посещения")
+        return self
 
 
 class VisitSchema(PlaceSchema):
     id: int
     visited_on: date
+    planned: bool = False
     position: int
     trip_id: int | None
     memory: str | None

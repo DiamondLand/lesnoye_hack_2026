@@ -9,6 +9,7 @@ export interface VisitSeed {
   visit?: Visit;
   photo?: Photo;
   tripId?: number;
+  planning?: boolean;
 }
 export function VisitEditor({
   seed = {},
@@ -20,6 +21,7 @@ export function VisitEditor({
   onSaved: (visit: Visit) => void;
 }) {
   const v = seed.visit;
+  const planning = Boolean(seed.planning || (seed.tripId && !v) || v?.planned);
   const suggested = seed.photo?.suggestion;
   const initial = seed.place || v || suggested?.landmark || suggested?.city;
   const [place, setPlace] = useState<Place | null>(initial || null);
@@ -45,14 +47,24 @@ export function VisitEditor({
   const changed = () => {
     if (
       window.confirm(
-        'Закрыть запись? Несохранённые изменения будут потеряны. Загруженные фото останутся в альбоме.',
+        planning
+          ? 'Закрыть форму? Несохранённые изменения будут потеряны.'
+          : 'Закрыть запись? Несохранённые изменения будут потеряны. Загруженные фото останутся в альбоме.',
       )
     )
       onClose();
   };
   return (
     <Modal
-      title={v ? 'Редактировать воспоминание' : 'Я здесь был'}
+      title={
+        planning
+          ? v
+            ? 'Изменить место маршрута'
+            : 'Добавить место в маршрут'
+          : v
+            ? 'Редактировать воспоминание'
+            : 'Я здесь был'
+      }
       onClose={() => {
         if (!busy && !upload.busy) changed();
       }}
@@ -63,6 +75,36 @@ export function VisitEditor({
           e.preventDefault();
           void run(async () => {
             if (!custom && !place) throw new Error('Выберите место из результатов поиска.');
+            const location = custom
+              ? {
+                  point: {
+                    name,
+                    latitude: Number(lat),
+                    longitude: Number(lng),
+                    ...(initial?.place_id === null
+                      ? {
+                          kind: initial.kind === 'landmark' ? 'landmark' : 'custom',
+                          city_id: initial.city_id,
+                        }
+                      : {}),
+                  },
+                }
+              : { place_id: place!.place_id };
+            if (planning) {
+              await send<Visit>(
+                `/visits${v ? `/${v.id}` : ''}`,
+                {
+                  location,
+                  trip_id: Number(tripId),
+                  ...(v ? {} : { planned: true }),
+                },
+                v ? 'PATCH' : 'POST',
+              );
+              void refresh();
+              onClose();
+              notice(v ? 'Место маршрута обновлено' : 'Место добавлено в маршрут');
+              return;
+            }
             const emotionList = emotions
               .split(',')
               .map((s) => s.trim())
@@ -72,21 +114,7 @@ export function VisitEditor({
             const saved = await send<Visit>(
               `/visits${v ? `/${v.id}` : ''}`,
               {
-                location: custom
-                  ? {
-                      point: {
-                        name,
-                        latitude: Number(lat),
-                        longitude: Number(lng),
-                        ...(initial?.place_id === null
-                          ? {
-                              kind: initial.kind === 'landmark' ? 'landmark' : 'custom',
-                              city_id: initial.city_id,
-                            }
-                          : {}),
-                      },
-                    }
-                  : { place_id: place!.place_id },
+                location,
                 visited_on: day,
                 memory: memory || null,
                 rating: rating || null,
@@ -111,7 +139,11 @@ export function VisitEditor({
           });
         }}
       >
-        <p className="muted">Место, день и немного того, что хочется запомнить.</p>
+        <p className="muted">
+          {planning
+            ? 'Выберите место, которое хотите посетить в этом путешествии. Отметка о посещении не создаётся.'
+            : 'Место, день и немного того, что хочется запомнить.'}
+        </p>
         <div className="segmented">
           <button
             type="button"
@@ -207,130 +239,134 @@ export function VisitEditor({
             )}
           </>
         )}
-        <div className="form-row">
-          <label>
-            Дата посещения
-            <input
-              type="date"
-              required
-              max={today()}
-              value={day}
-              onChange={(e) => setDay(e.target.value)}
-            />
-          </label>
-          <label>
-            Путешествие
-            <select value={tripId} onChange={(e) => setTripId(e.target.value)}>
-              <option value="">Отдельное воспоминание</option>
-              {trips.data?.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <label>
-          Что запомнилось
-          <textarea
-            rows={4}
-            maxLength={10000}
-            value={memory}
-            onChange={(e) => setMemory(e.target.value)}
-            placeholder="Каким был этот день?"
-          />
-        </label>
-        <div className="form-row">
-          <label>
-            Впечатление
-            <select value={rating} onChange={(e) => setRating(Number(e.target.value))}>
-              <option value={0}>Без оценки</option>
-              {[5, 4, 3, 2, 1].map((n) => (
-                <option key={n} value={n}>
-                  {'★'.repeat(n)} — {n} из 5
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Эмоции через запятую
-            <input
-              value={emotions}
-              onChange={(e) => setEmotions(e.target.value)}
-              placeholder="восторг, спокойствие"
-              maxLength={490}
-            />
-          </label>
-        </div>
-        <div>
-          <h3>
-            Фотографии <span className="muted">{photos.length}/30</span>
-          </h3>
-          <div className="photo-picker">
-            {photos.map((id) => (
-              <div key={id}>
-                <ProtectedImage path={`/photos/${id}`} alt="Фото воспоминания" />
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label="Открепить фото"
-                  onClick={() => setPhotos(photos.filter((p) => p !== id))}
-                >
-                  <X size={15} />
-                </button>
-              </div>
-            ))}
-          </div>
-          <label className="upload-button">
-            <Upload size={18} />
-            {upload.busy ? 'Загружаем…' : 'Добавить фотографии'}
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              multiple
-              disabled={upload.busy || busy || photos.length >= 30}
-              onChange={(e) => {
-                const files = Array.from(e.target.files || []);
-                e.target.value = '';
-                void upload.run(async () => {
-                  if (files.length + photos.length > 30)
-                    throw new Error('В записи может быть не больше 30 фотографий.');
-                  for (const file of files) {
-                    if (file.size > 12 * 1024 * 1024)
-                      throw new Error(`${file.name}: размер больше 12 МБ.`);
-                    const body = new FormData();
-                    body.append('file', file);
-                    const photo = await api<Photo>('/photos', { method: 'POST', body });
-                    setPhotos((prev) => [...prev, photo.id]);
-                    void refresh();
-                  }
-                  void refresh();
-                });
-              }}
-            />
-          </label>
-          <small>JPEG, PNG или WebP, до 12 МБ на снимок.</small>
-          {drafts.data?.some((p) => !photos.includes(p.id)) && (
-            <details>
-              <summary>Выбрать из загруженных</summary>
+        {!planning && (
+          <>
+            <div className="form-row">
+              <label>
+                Дата посещения
+                <input
+                  type="date"
+                  required
+                  max={today()}
+                  value={day}
+                  onChange={(e) => setDay(e.target.value)}
+                />
+              </label>
+              <label>
+                Путешествие
+                <select value={tripId} onChange={(e) => setTripId(e.target.value)}>
+                  <option value="">Отдельное воспоминание</option>
+                  {trips.data?.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label>
+              Что запомнилось
+              <textarea
+                rows={4}
+                maxLength={10000}
+                value={memory}
+                onChange={(e) => setMemory(e.target.value)}
+                placeholder="Каким был этот день?"
+              />
+            </label>
+            <div className="form-row">
+              <label>
+                Впечатление
+                <select value={rating} onChange={(e) => setRating(Number(e.target.value))}>
+                  <option value={0}>Без оценки</option>
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>
+                      {'★'.repeat(n)} — {n} из 5
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Эмоции через запятую
+                <input
+                  value={emotions}
+                  onChange={(e) => setEmotions(e.target.value)}
+                  placeholder="восторг, спокойствие"
+                  maxLength={490}
+                />
+              </label>
+            </div>
+            <div>
+              <h3>
+                Фотографии <span className="muted">{photos.length}/30</span>
+              </h3>
               <div className="photo-picker">
-                {drafts.data
-                  .filter((p) => !photos.includes(p.id))
-                  .map((p) => (
+                {photos.map((id) => (
+                  <div key={id}>
+                    <ProtectedImage path={`/photos/${id}`} alt="Фото воспоминания" />
                     <button
                       type="button"
-                      key={p.id}
-                      disabled={photos.length >= 30}
-                      aria-label={`Прикрепить фото ${p.id}`}
-                      onClick={() => setPhotos([...photos, p.id])}
+                      className="icon-button"
+                      aria-label="Открепить фото"
+                      onClick={() => setPhotos(photos.filter((p) => p !== id))}
                     >
-                      <ProtectedImage path={`/photos/${p.id}`} alt="Загруженное фото" />
+                      <X size={15} />
                     </button>
-                  ))}
+                  </div>
+                ))}
               </div>
-            </details>
-          )}
-        </div>
+              <label className="upload-button">
+                <Upload size={18} />
+                {upload.busy ? 'Загружаем…' : 'Добавить фотографии'}
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  disabled={upload.busy || busy || photos.length >= 30}
+                  onChange={(e) => {
+                    const files = Array.from(e.target.files || []);
+                    e.target.value = '';
+                    void upload.run(async () => {
+                      if (files.length + photos.length > 30)
+                        throw new Error('В записи может быть не больше 30 фотографий.');
+                      for (const file of files) {
+                        if (file.size > 12 * 1024 * 1024)
+                          throw new Error(`${file.name}: размер больше 12 МБ.`);
+                        const body = new FormData();
+                        body.append('file', file);
+                        const photo = await api<Photo>('/photos', { method: 'POST', body });
+                        setPhotos((prev) => [...prev, photo.id]);
+                        void refresh();
+                      }
+                      void refresh();
+                    });
+                  }}
+                />
+              </label>
+              <small>JPEG, PNG или WebP, до 12 МБ на снимок.</small>
+              {drafts.data?.some((p) => !photos.includes(p.id)) && (
+                <details>
+                  <summary>Выбрать из загруженных</summary>
+                  <div className="photo-picker">
+                    {drafts.data
+                      .filter((p) => !photos.includes(p.id))
+                      .map((p) => (
+                        <button
+                          type="button"
+                          key={p.id}
+                          disabled={photos.length >= 30}
+                          aria-label={`Прикрепить фото ${p.id}`}
+                          onClick={() => setPhotos([...photos, p.id])}
+                        >
+                          <ProtectedImage path={`/photos/${p.id}`} alt="Загруженное фото" />
+                        </button>
+                      ))}
+                  </div>
+                </details>
+              )}
+            </div>
+          </>
+        )}
         {upload.error && <Failure error={upload.error} />} {error && <Failure error={error} />}
         <div className="form-footer">
           <button
@@ -342,7 +378,15 @@ export function VisitEditor({
             Отмена
           </button>
           <button className="button primary" disabled={busy || upload.busy}>
-            {busy ? 'Сохраняем…' : v ? 'Сохранить изменения' : 'Сохранить воспоминание'}
+            {busy
+              ? 'Сохраняем…'
+              : planning
+                ? v
+                  ? 'Сохранить место'
+                  : 'Добавить в маршрут'
+                : v
+                  ? 'Сохранить изменения'
+                  : 'Сохранить воспоминание'}
           </button>
         </div>
       </form>

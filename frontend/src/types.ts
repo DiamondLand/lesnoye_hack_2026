@@ -25,6 +25,7 @@ export interface Place {
 export interface Visit extends Place {
   id: number;
   visited_on: string;
+  planned: boolean;
   trip_id: number | null;
   position: number;
   memory: string | null;

@@ -62,11 +62,20 @@ async def _set_photos(visit: VisitORM, ids: list[int]) -> None:
         await photos.filter(id__in=ids).update(visit_id=visit.id)
 
 
-async def _ensure_unique_place(user_id: int, values: dict, exclude_id: int | None = None) -> None:
-    """One city/place opens one diary mark; repeat visits use the existing record."""
+async def _ensure_unique_place(
+    user_id: int,
+    values: dict,
+    exclude_id: int | None = None,
+    *,
+    planned: bool = False,
+    trip_id: int | None = None,
+) -> None:
+    """One city/place opens one diary mark; planned stops are unique within a route trip."""
     city_id = values.get("city_id")
     place_id = values.get("place_id")
-    query = VisitORM.filter(user_id=user_id, is_deleted=False)
+    query = VisitORM.filter(user_id=user_id, is_deleted=False, planned=planned)
+    if planned and trip_id is not None:
+        query = query.filter(trip_id=trip_id)
     if exclude_id is not None:
         query = query.exclude(id=exclude_id)
     existing = None
@@ -75,6 +84,12 @@ async def _ensure_unique_place(user_id: int, values: dict, exclude_id: int | Non
     elif place_id:
         existing = await query.filter(place_id=place_id).first()
     if existing:
+        if planned:
+            label = values.get("name") or existing.name
+            raise HTTPException(
+                status_code=409,
+                detail=f"Место «{label}» уже есть в этом маршруте.",
+            )
         place = catalog.places.get(city_id) if city_id else None
         label = place.name if place else existing.name
         scope = "городе" if city_id else "месте"
@@ -110,16 +125,23 @@ async def _values(user_id: int, schema: VisitUpdateSchema) -> dict:
 class VisitService:
     @staticmethod
     async def create(user_id: int, schema: VisitCreateSchema) -> dict:
+        planned = bool(schema.planned)
         async with in_transaction():
             values = await _values(user_id, schema)
-            await _ensure_unique_place(user_id, values)
+            values["planned"] = planned
+            if planned and not values.get("visited_on"):
+                values["visited_on"] = date.today()
+            await _ensure_unique_place(
+                user_id, values, planned=planned, trip_id=schema.trip_id
+            )
             if schema.trip_id and "position" not in schema.model_fields_set:
                 values["position"] = await _next_position(user_id, schema.trip_id)
             visit = await VisitORM.create(user_id=user_id, **values)
             if schema.photo_ids:
                 await _set_photos(visit, schema.photo_ids)
             result = (await _serialize_visits(user_id, [visit]))[0]
-        await AchievementService.sync(user_id)
+        if not planned:
+            await AchievementService.sync(user_id)
         return result
 
     @staticmethod
@@ -131,9 +153,12 @@ class VisitService:
         year: int | None = None,
         offset: int = 0,
         limit: int | None = None,
+        include_planned: bool = False,
     ) -> list[dict]:
         """Порядок записей совпадает с порядком воспроизведения маршрута."""
         visits = VisitORM.filter(user_id=user_id, is_deleted=False)
+        if not include_planned:
+            visits = visits.filter(planned=False)
         if trip_id:
             visits = visits.filter(trip_id=trip_id)
         if region:
@@ -164,8 +189,16 @@ class VisitService:
             )
             if not visit:
                 raise VisitNotFoundException
+            if visit.planned and "trip_id" in values and values["trip_id"] is None:
+                raise HTTPException(422, "Место маршрута должно оставаться в поездке")
             if schema.location:
-                await _ensure_unique_place(user_id, values, exclude_id=visit.id)
+                await _ensure_unique_place(
+                    user_id,
+                    values,
+                    exclude_id=visit.id,
+                    planned=visit.planned,
+                    trip_id=values.get("trip_id", visit.trip_id),
+                )
             if (
                 schema.trip_id
                 and schema.trip_id != visit.trip_id
@@ -180,7 +213,8 @@ class VisitService:
                 await _set_photos(visit, schema.photo_ids)
             await visit.save()
             result = (await _serialize_visits(user_id, [visit]))[0]
-        await AchievementService.sync(user_id)
+        if not visit.planned:
+            await AchievementService.sync(user_id)
         return result
 
     @staticmethod

@@ -1,7 +1,7 @@
 from fastapi import HTTPException
 from tortoise.transactions import in_transaction
 
-from src.database.travel_models import TripORM, VisitORM
+from src.database.travel_models import PhotoORM, TripORM, VisitORM
 from src.schema.travel_schema import TripCreateSchema, TripSchema, TripUpdateSchema
 from src.service.visit_service import VisitService
 from src.utils.exception import TripNotFoundException
@@ -34,7 +34,9 @@ class TripService:
     @staticmethod
     async def route(user_id: int, trip_id: int) -> dict:
         trip = await TripService.get(user_id, trip_id)
-        visits = await VisitService.list_all(user_id, trip_id=trip_id)
+        visits = await VisitService.list_all(
+            user_id, trip_id=trip_id, include_planned=True
+        )
         visits.sort(key=lambda item: (item["position"], item["visited_on"], item["id"]))
         return {**TripSchema.model_validate(trip).model_dump(), "visits": visits}
 
@@ -67,9 +69,19 @@ class TripService:
 
     @staticmethod
     async def delete(user_id: int, trip_id: int) -> None:
-        """Удаление поездки сохраняет посещения и фотографии в дневнике."""
+        """Удаление поездки сохраняет дневник, но убирает запланированные точки маршрута."""
         async with in_transaction():
             trip = await TripService.get(user_id, trip_id, lock=True)
-            await VisitORM.filter(user_id=user_id, trip_id=trip_id).update(trip_id=None)
+            await VisitORM.filter(
+                user_id=user_id, trip_id=trip_id, planned=False
+            ).update(trip_id=None)
+            planned_ids = await VisitORM.filter(
+                user_id=user_id, trip_id=trip_id, planned=True, is_deleted=False
+            ).values_list("id", flat=True)
+            if planned_ids:
+                await PhotoORM.filter(user_id=user_id, visit_id__in=planned_ids).update(
+                    visit_id=None
+                )
+                await VisitORM.filter(id__in=planned_ids).update(is_deleted=True)
             trip.is_deleted = True
             await trip.save()

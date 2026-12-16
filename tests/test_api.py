@@ -7,7 +7,7 @@ import json
 import tempfile
 import time
 import unittest
-from datetime import timedelta
+from datetime import date, timedelta
 from email import policy
 from email.parser import BytesParser
 from io import BytesIO
@@ -947,6 +947,130 @@ class TravelTest(unittest.TestCase):
         self.register("route_order_other")
         self.call("PUT", f"/trips/{trip_id}/order", 404, json={"visit_ids": ids})
 
+    def test_trip_planning_is_not_visited(self):
+        self.register("trip_planning_user")
+        trip = self.call("POST", "/trips", 201, json={"title": "Планируемый маршрут"})
+        other_trip = self.call("POST", "/trips", 201, json={"title": "Ещё один маршрут"})
+        trip_id = trip["id"]
+        suzdal = self.call("GET", "/places", params={"q": "Суздаль", "kind": "city"})[0]
+        kazan = self.call("GET", "/places", params={"q": "Казань", "kind": "city"})[0]
+        vladimir = self.call("GET", "/places", params={"q": "Владимир", "kind": "city"})[0]
+
+        first = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": suzdal["place_id"]},
+                "trip_id": trip_id,
+                "planned": True,
+            },
+        )
+        second = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": kazan["place_id"]},
+                "trip_id": trip_id,
+                "planned": True,
+            },
+        )
+        self.assertTrue(first["planned"])
+        self.assertTrue(second["planned"])
+        self.assertEqual([first["position"], second["position"]], [0, 1])
+        self.assertEqual(first["visited_on"], date.today().isoformat())
+        self.call(
+            "POST",
+            "/visits",
+            409,
+            json={
+                "location": {"place_id": suzdal["place_id"]},
+                "trip_id": trip_id,
+                "planned": True,
+            },
+        )
+        # В другом маршруте то же место запланировать можно.
+        self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": suzdal["place_id"]},
+                "trip_id": other_trip["id"],
+                "planned": True,
+            },
+        )
+        # Маршрут без поездки не создаётся.
+        self.call(
+            "POST",
+            "/visits",
+            422,
+            json={"location": {"place_id": suzdal["place_id"]}, "planned": True},
+        )
+
+        self.assertEqual(self.call("GET", "/visits"), [])
+        self.assertEqual(
+            [
+                item["id"]
+                for item in self.call(
+                    "GET", "/visits", params={"include_planned": True, "trip_id": trip_id}
+                )
+            ],
+            [first["id"], second["id"]],
+        )
+        stats = self.call("GET", "/stats")
+        self.assertEqual((stats["visits"], stats["cities"], stats["regions"]), (0, 0, 0))
+        self.assertEqual(self.call("GET", "/map")["timeline"], [])
+        self.assertFalse(any(region["visited"] for region in self.call("GET", "/map")["regions"]))
+        self.assertEqual(self.call("GET", "/passport"), [])
+        self.assertFalse(any(item["unlocked"] for item in self.call("GET", "/achievements")))
+        self.assertFalse(any(item["visited"] for item in self.call("GET", "/collections")))
+
+        # Настоящее посещение можно добавить даже в город, который уже есть в плане.
+        real = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": suzdal["place_id"]},
+                "trip_id": trip_id,
+                "visited_on": "2024-05-01",
+            },
+        )
+        self.assertFalse(real["planned"])
+        self.assertEqual(self.call("GET", "/stats")["visits"], 1)
+        self.assertEqual(
+            [item["id"] for item in self.call("GET", "/visits", params={"trip_id": trip_id})],
+            [real["id"]],
+        )
+        self.assertEqual(
+            [item["id"] for item in self.call("GET", f"/trips/{trip_id}")["visits"]],
+            [first["id"], second["id"], real["id"]],
+        )
+
+        self.call(
+            "PATCH",
+            f"/visits/{first['id']}",
+            json={"location": {"place_id": vladimir["place_id"]}},
+        )
+        self.call("PATCH", f"/visits/{first['id']}", json={"trip_id": None}, expected=422)
+
+        ids = [second["id"], real["id"], first["id"]]
+        self.call("PUT", f"/trips/{trip_id}/order", 204, json={"visit_ids": ids})
+        self.assertEqual(
+            [item["id"] for item in self.call("GET", f"/trips/{trip_id}")["visits"]], ids
+        )
+        self.call("DELETE", f"/visits/{second['id']}", 204)
+        self.assertEqual(self.call("GET", "/stats")["visits"], 1)
+
+        self.call("DELETE", f"/trips/{trip_id}", 204)
+        self.assertIsNone(self.call("GET", f"/visits/{real['id']}")["trip_id"])
+        self.call("GET", f"/visits/{first['id']}", expected=404)
+        self.assertEqual(
+            len(self.call("GET", f"/trips/{other_trip['id']}")["visits"]), 1
+        )
+
     def test_auth_validation_conflicts_and_guards(self):
         # Для несуществующего адреса код восстановления не создаётся и не отправляется.
         self.mail.reset_mock()
@@ -1754,3 +1878,28 @@ class MailTest(unittest.TestCase):
             self.assertIn("012345", message.get_content())
             with patch.object(config, "MODE", "PROD"), self.assertRaises(HTTPException):
                 MailService.send_code("demo@example.org", "register", "999999")
+
+    def test_smtp_none_security_and_sender(self):
+        from unittest.mock import MagicMock
+
+        from src.service.mail_service import MailService
+
+        client = MagicMock()
+        with (
+            patch.object(config, "SMTP_HOST", "mail.testdomain.com"),
+            patch.object(config, "SMTP_PORT", 25),
+            patch.object(config, "SMTP_SECURITY", "none"),
+            patch.object(config, "SMTP_USER", "noreply@testdomain.com"),
+            patch.object(config, "SMTP_PASSWORD", "secret"),
+            patch.object(config, "SMTP_FROM", "noreply@testdomain.com"),
+            patch("src.service.mail_service.smtplib.SMTP", return_value=client) as smtp,
+        ):
+            MailService.send_notice("user@example.org", "Проверка", "SMTP работает")
+
+        smtp.assert_called_once_with("mail.testdomain.com", 25, timeout=10)
+        client.starttls.assert_not_called()
+        client.login.assert_called_once_with("noreply@testdomain.com", "secret")
+        message = client.send_message.call_args.args[0]
+        self.assertEqual(message["From"], "noreply@testdomain.com")
+        self.assertEqual(message["To"], "user@example.org")
+        self.assertIn("SMTP работает", message.get_content())

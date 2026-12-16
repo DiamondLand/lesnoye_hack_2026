@@ -72,7 +72,7 @@ function useAnimatedPoints(target: Point[], duration = 520): Point[] {
   return points;
 }
 
-/** Слегка извилистая кривая через остановки, не выходящая за пределы карты. */
+/** Слегка извилистая кривая через остановки; за границы страны её обрезает SVG clipPath. */
 function curvedRoutePath(points: Point[]): string {
   if (points.length < 2) return '';
   const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value));
@@ -124,6 +124,7 @@ export function RussiaMap({
   const [active, setActive] = useState<MapMarker | null>(null);
   const gridId = useId();
   const clipId = useId();
+  const routeClipId = useId();
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(
     null,
   );
@@ -232,6 +233,11 @@ export function RussiaMap({
           <clipPath id={clipId}>
             <rect width={WIDTH} height={HEIGHT} />
           </clipPath>
+          <clipPath id={routeClipId}>
+            {generated?.features.map((f) => (
+              <path key={f.id} d={f.d} />
+            ))}
+          </clipPath>
         </defs>
         <rect width={WIDTH} height={HEIGHT} fill={`url(#${gridId})`} />
         <g clipPath={`url(#${clipId})`}>
@@ -266,7 +272,7 @@ export function RussiaMap({
               </path>
             ))}
             {routePath && (
-              <>
+              <g clipPath={`url(#${routeClipId})`}>
                 <path
                   className="map-route-glow"
                   d={routePath}
@@ -287,7 +293,7 @@ export function RussiaMap({
                   pointerEvents="none"
                   style={{ '--route-dash': `${11 / zoom}px` } as CSSProperties}
                 />
-              </>
+              </g>
             )}
             {unique.map((p) => {
               const xy = generated!.projection([p.longitude, p.latitude]);
@@ -344,7 +350,7 @@ export function RussiaMap({
                 setActive(null);
               }}
             >
-              Добавить посещение
+              {route ? 'Добавить в маршрут' : 'Добавить посещение'}
             </button>
           )}
         </div>
@@ -359,6 +365,7 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
   const [until, setUntil] = useState('');
   const [mode, setMode] = useState('regions');
   const [selected, setSelected] = useState<string | null>(null);
+  const routePlanning = route !== undefined;
   const data = useApi<MapData>(`/map${until ? `?until=${until}` : ''}`);
   const places = useQuery({
     queryKey: ['region-places', selected],
@@ -406,10 +413,10 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
             Регионы
           </button>
           <button className={mode === 'cities' ? 'selected' : ''} onClick={() => setMode('cities')}>
-            Посещённые места
+            {routePlanning ? 'Места маршрута' : 'Посещённые места'}
           </button>
         </div>
-        {!route && (
+        {!routePlanning && (
           <div className="map-date">
             <label htmlFor="map-until">Карта на дату</label>
             <input
@@ -429,29 +436,29 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
       </div>
       <RussiaMap
         regions={data.data.regions}
-        markers={mode === 'cities' || route ? markers : []}
+        markers={mode === 'cities' || routePlanning ? markers : []}
         colors={colors}
         onRegion={setSelected}
         onPlace={onAdd}
-        route={!!route}
+        route={routePlanning}
       />
       <div className="map-footer">
         <div className="map-legend">
           <span>
             <i style={{ background: mapColors.empty }} />
-            Не посещены
+            {routePlanning ? 'Вне маршрута' : 'Не посещены'}
           </span>
           <span>
             <i style={{ background: mapColors.visited }} />
-            Регион открыт
+            {routePlanning ? 'На маршруте' : 'Регион открыт'}
           </span>
           <span>
             <i style={{ background: mapColors.cities }} />
-            1–2 города
+            {routePlanning ? '1–2 места' : '1–2 города'}
           </span>
           <span>
             <i style={{ background: mapColors.many }} />
-            3+ города
+            {routePlanning ? '3+ места' : '3+ города'}
           </span>
         </div>
         <MapAttribution />
@@ -463,7 +470,9 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
               <h3>{region.name}</h3>
               <small>
                 {region.district}
-                {region.first_visit ? ` · Первое посещение ${date(region.first_visit)}` : ''}
+                {!routePlanning && region.first_visit
+                  ? ` · Первое посещение ${date(region.first_visit)}`
+                  : ''}
               </small>
             </div>
             <button
@@ -488,14 +497,24 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
                 >
                   <MapPin size={16} />
                   {p.name}
-                  <span>{visitedCities.has(p.place_id) ? 'Посещён' : 'Я здесь был'}</span>
+                  <span>
+                    {routePlanning
+                      ? visitedCities.has(p.place_id)
+                        ? 'В маршруте'
+                        : 'Добавить в маршрут'
+                      : visitedCities.has(p.place_id)
+                        ? 'Посещён'
+                        : 'Я здесь был'}
+                  </span>
                 </button>
               ))}
             </div>
           )}
           {!places.isPending && !places.data?.length && (
             <p className="muted">
-              В каталоге пока нет городов этого региона. Добавьте свою точку через «Я здесь был».
+              {routePlanning
+                ? 'В каталоге пока нет городов этого региона. Добавьте свою точку в маршрут.'
+                : 'В каталоге пока нет городов этого региона. Добавьте свою точку через «Я здесь был».'}
             </p>
           )}
         </div>

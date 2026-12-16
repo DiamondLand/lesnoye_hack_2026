@@ -62,7 +62,7 @@ class ProgressService:
 
     @classmethod
     async def load(cls, user_id: int, until: date | None = None):
-        visits = VisitORM.filter(user_id=user_id, is_deleted=False)
+        visits = VisitORM.filter(user_id=user_id, is_deleted=False, planned=False)
         if until:
             visits = visits.filter(visited_on__lte=until)
         rows = await visits.order_by("visited_on", "position", "id").values(

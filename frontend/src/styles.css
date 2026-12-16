@@ -976,7 +976,8 @@ a.primary:hover {
 .route-info {
   min-width: 0;
 }
-.route-info time {
+.route-info time,
+.route-info .route-planned {
   font-size: 10px;
   color: var(--muted);
 }

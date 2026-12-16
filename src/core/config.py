@@ -109,8 +109,8 @@ SMTP_USER = os.getenv("SMTP_USER", "")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "")
 SMTP_FROM = os.getenv("SMTP_FROM", "").strip()
 SMTP_SECURITY = os.getenv("SMTP_SECURITY", "starttls").lower()
-if SMTP_SECURITY not in {"ssl", "starttls"}:
-    raise RuntimeError("SMTP_SECURITY должна содержать ssl или starttls")
+if SMTP_SECURITY not in {"ssl", "starttls", "none"}:
+    raise RuntimeError("SMTP_SECURITY должна содержать ssl, starttls или none")
 
 # В режиме разработки письмо можно прочитать локально без почтового сервера.
 MAIL_OUTBOX = PROJECT_ROOT / ".outbox"

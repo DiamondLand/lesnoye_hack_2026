@@ -6,7 +6,7 @@ from src.core.abstract import BaseORM
 
 
 class TripORM(BaseORM):
-    """Поездка объединяет посещения одного путешественника."""
+    """Поездка объединяет посещения и запланированные места маршрута."""
 
     user = fields.ForeignKeyField("models.UserORM", related_name="trips")
     title: str = fields.CharField(max_length=150)
@@ -17,7 +17,7 @@ class TripORM(BaseORM):
 
 
 class VisitORM(BaseORM):
-    """Запись дневника. Одно место открывается одной отметкой."""
+    """Запись дневника или запланированная остановка маршрута."""
 
     user = fields.ForeignKeyField("models.UserORM", related_name="visits")
     trip = fields.ForeignKeyField("models.TripORM", related_name="visits", null=True)
@@ -29,6 +29,8 @@ class VisitORM(BaseORM):
     latitude: float = fields.FloatField()
     longitude: float = fields.FloatField()
     visited_on: date = fields.DateField()
+    # Запланированная остановка маршрута не считается посещением и не влияет на карту и прогресс.
+    planned: bool = fields.BooleanField(default=False)
     # Порядок остановок, если за один день было несколько посещений.
     position: int = fields.IntField(default=0)
     memory: str | None = fields.TextField(null=True)

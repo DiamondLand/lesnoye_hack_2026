@@ -37,9 +37,16 @@ async def list_visits(
     year: int | None = Query(None, ge=1, le=9999),
     offset: int = Query(0, ge=0),
     limit: int = Query(100, ge=1, le=500),
+    include_planned: bool = Query(False, description="Добавить запланированные места маршрутов"),
 ):
     return await VisitService.list_all(
-        user.id, trip_id=trip_id, region=region, year=year, offset=offset, limit=limit
+        user.id,
+        trip_id=trip_id,
+        region=region,
+        year=year,
+        offset=offset,
+        limit=limit,
+        include_planned=include_planned,
     )
 
 
@@ -80,7 +87,7 @@ async def list_trips(
 
 
 @router.get(
-    "/trips/{trip_id}", response_model=RouteSchema, summary="Получить маршрут по порядку посещений"
+    "/trips/{trip_id}", response_model=RouteSchema, summary="Получить маршрут по порядку мест"
 )
 async def get_trip(trip_id: int, user: CurrentUser):
     return await TripService.route(user.id, trip_id)
