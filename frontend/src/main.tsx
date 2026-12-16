@@ -295,22 +295,24 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
         )}
         <main className="content" id="main-content" tabIndex={-1}>
           <Suspense fallback={<Loading />}>
-            <Routes>
-              <Route path="/" element={<Dashboard onAdd={onAdd} />} />
-              <Route path="/diary" element={<Diary onAdd={onAdd} />} />
-              <Route path="/trips" element={<Trips />} />
-              <Route path="/trips/:id" element={<TripPage onAdd={onAdd} />} />
-              <Route path="/progress" element={<ProgressPage onAdd={onAdd} />} />
-              <Route path="/achievements" element={<ProgressPage onAdd={onAdd} />} />
-              <Route path="/collections" element={<ProgressPage onAdd={onAdd} />} />
-              <Route path="/passport" element={<Passport user={user.data} onAdd={onAdd} />} />
-              <Route path="/compare" element={<Comparison user={user.data} onAdd={onAdd} />} />
-              <Route
-                path="/profile"
-                element={<Profile key={avatarVersion} user={user.data} onLogout={onLogout} />}
-              />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
+            <div className="page-transition" key={location.pathname}>
+              <Routes>
+                <Route path="/" element={<Dashboard onAdd={onAdd} />} />
+                <Route path="/diary" element={<Diary onAdd={onAdd} />} />
+                <Route path="/trips" element={<Trips />} />
+                <Route path="/trips/:id" element={<TripPage onAdd={onAdd} />} />
+                <Route path="/progress" element={<ProgressPage onAdd={onAdd} />} />
+                <Route path="/achievements" element={<ProgressPage onAdd={onAdd} />} />
+                <Route path="/collections" element={<ProgressPage onAdd={onAdd} />} />
+                <Route path="/passport" element={<Passport user={user.data} onAdd={onAdd} />} />
+                <Route path="/compare" element={<Comparison user={user.data} onAdd={onAdd} />} />
+                <Route
+                  path="/profile"
+                  element={<Profile key={avatarVersion} user={user.data} onLogout={onLogout} />}
+                />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </div>
           </Suspense>
           <footer className="app-footer">
             <span>БЫЛ. Ваша история путешествий.</span>

@@ -74,6 +74,19 @@ export function Modal({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const closing = useRef(false);
+  const timer = useRef<number | null>(null);
+  const [isClosing, setIsClosing] = useState(false);
+  const requestClose = () => {
+    if (closing.current) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      onClose();
+      return;
+    }
+    closing.current = true;
+    setIsClosing(true);
+    timer.current = window.setTimeout(onClose, 180);
+  };
   useEffect(() => {
     const dialog = ref.current!;
     const previous = document.activeElement as HTMLElement;
@@ -81,6 +94,7 @@ export function Modal({
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
+      if (timer.current !== null) window.clearTimeout(timer.current);
       dialog.close();
       document.body.style.overflow = overflow;
       previous?.focus();
@@ -89,11 +103,11 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={`modal ${isClosing ? 'is-closing' : ''}`}
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        requestClose();
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) {
@@ -104,13 +118,13 @@ export function Modal({
             e.clientY < r.top ||
             e.clientY > r.bottom
           )
-            onClose();
+            requestClose();
         }
       }}
     >
       <div className="modal-header">
         <h2>{title}</h2>
-        <button className="icon-button" aria-label="Закрыть" onClick={onClose}>
+        <button className="icon-button" aria-label="Закрыть" onClick={requestClose}>
           <X />
         </button>
       </div>
