@@ -9,7 +9,7 @@ from uvicorn import run
 
 from middleware import ProxyPrefixMiddleware, TimeMiddleware
 from my_logger import logger
-from src.api.v1 import auth, example, photo, travel
+from src.api.v1 import auth, photo, travel
 from src.api.v1 import map as travel_map
 from src.core import config
 from src.core.lifespan import lifecycle
@@ -57,7 +57,6 @@ app.add_middleware(
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(TimeMiddleware)
 app.add_middleware(ProxyPrefixMiddleware)
-app.include_router(example.router, prefix="/api/v1", tags=["ping"])
 app.include_router(auth.router, prefix="/api/v1/auth", tags=["Авторизация"])
 app.include_router(travel.router, prefix="/api/v1", tags=["Дневник и поездки"])
 app.include_router(photo.router, prefix="/api/v1/photos", tags=["Фотографии"])
