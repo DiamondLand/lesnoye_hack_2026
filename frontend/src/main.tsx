@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, useState } from 'react';
+import { Component, Suspense, lazy, useEffect, useLayoutEffect, useState } from 'react';
 import type { ErrorInfo, ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -47,7 +47,7 @@ const navigation = [
     path: '/',
     title: 'Моя карта',
     icon: Map,
-    subtitle: 'Каждое путешествие — часть твоей истории',
+    subtitle: 'Ваша история путешествий',
   },
   {
     path: '/trips',
@@ -80,11 +80,28 @@ function App() {
   const [notice, setNotice] = useState('');
   const [telegramError, setTelegramError] = useState('');
   const [telegramBusy, setTelegramBusy] = useState(false);
+  const settings = useApi<Settings>('/settings', authenticated);
+  const preference = authenticated ? settings.data?.map_theme ?? 'system' : 'system';
+  useLayoutEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const theme = preference === 'system' ? (media.matches ? 'dark' : 'light') : preference;
+      document.documentElement.dataset.theme = theme;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute(
+        'content',
+        theme === 'dark' ? '#0a0d17' : '#f3f5f9',
+      );
+    };
+    apply();
+    if (preference !== 'system') return;
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [preference]);
   useEffect(() => {
     const expire = () => {
       setAuthenticated(false);
       queryClient.clear();
-      setNotice('Сеанс завершён. Войдите снова.');
+      setNotice('Сеанс завершён — войдите снова');
     };
     window.addEventListener('session-expired', expire);
     return () => window.removeEventListener('session-expired', expire);
@@ -127,7 +144,9 @@ function App() {
           <Auth onLogin={() => setAuthenticated(true)} />
           {telegramError && (
             <div className="telegram-error" role="alert">
-              {telegramError} Войдите по почте.
+              {telegramError}
+              <br />
+              Войдите по почте
             </div>
           )}
         </>
@@ -150,7 +169,6 @@ function App() {
 }
 function Workspace({ onLogout }: { onLogout: () => void }) {
   const user = useApi<User>('/auth/me');
-  const settings = useApi<Settings>('/settings');
   const location = useLocation();
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
@@ -171,16 +189,6 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
     window.scrollTo(0, 0);
     document.title = `${nav?.title || 'Личный кабинет'} — Пунктир`;
   }, [location.pathname, nav?.title]);
-  useEffect(() => {
-    const preference = settings.data?.map_theme || 'dark';
-    const media = matchMedia('(prefers-color-scheme: dark)');
-    const apply = () =>
-      (document.documentElement.dataset.theme =
-        preference === 'system' ? (media.matches ? 'dark' : 'light') : preference);
-    apply();
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
-  }, [settings.data?.map_theme]);
   if (user.isPending) return <Loading />;
   if (user.error)
     return (
@@ -218,7 +226,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
         <Link className="brand" to="/">
           Пунктир<span>·</span>
         </Link>
-        <p className="tagline">Вся страна. Твоя история.</p>
+        <p className="tagline">Вся страна — твоя история</p>
         <nav aria-label="Основная навигация">
           {navigation.map((n) => (
             <NavLink key={n.path} to={n.path} end={n.path === '/'} title={n.title}>
@@ -231,9 +239,9 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
           <div className="sidebar-art">
             <Compass size={28} />
             <p>
-              Больше локаций.
+              Больше локаций
               <br />
-              Больше историй.
+              Больше историй
             </p>
           </div>
           <NavLink className="settings-link" to="/profile">
@@ -267,7 +275,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
             </button>
             <button className="button primary header-add" onClick={() => onAdd()}>
               <Plus size={17} />
-              <span>Я здесь был</span>
+              <span>Уже были здесь?</span>
             </button>
             <Link className="avatar-button" to="/profile" aria-label="Открыть профиль">
               {user.data.has_avatar ? (
@@ -312,8 +320,8 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
             </div>
           </Suspense>
           <footer className="app-footer">
-            <span>Пунктир Ваша история путешествий.</span>
-            <span>Сохраняйте впечатления, открывайте новое.</span>
+            <span>Пунктир — ваша история путешествий</span>
+            <span>Сохраняйте впечатления, открывайте новое</span>
           </footer>
         </main>
       </div>
@@ -326,7 +334,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
           <Luggage size={21} />
           Поездки
         </NavLink>
-        <button className="tabbar-add" aria-label="Я здесь был" onClick={() => onAdd()}>
+        <button className="tabbar-add" aria-label="Уже были здесь?" onClick={() => onAdd()}>
           <Plus size={25} />
         </button>
         <NavLink to="/diary">
@@ -363,7 +371,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: boolean 
     return this.state.error ? (
       <div className="app-error">
         <h1>Не удалось открыть страницу</h1>
-        <p>Ваши сохранённые данные остаются на сервере.</p>
+        <p>Ваши сохранённые данные остаются на сервере</p>
         <button className="button primary" onClick={() => window.location.reload()}>
           Обновить страницу
         </button>

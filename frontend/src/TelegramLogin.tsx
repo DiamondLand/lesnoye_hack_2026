@@ -3,7 +3,7 @@ import { Send } from 'lucide-react';
 
 export type TelegramCredential =
   | { init_data: string }
-  | { oauth_code: string; redirect_uri: string };
+  | { code: string; redirect_uri: string };
 
 export interface TelegramConfig {
   enabled: boolean;
@@ -57,7 +57,7 @@ export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
       if (!pending) return;
       const expected = JSON.parse(pending) as { state: string; redirectUri: string };
       if (event.data.state !== expected.state || !event.data.code) return;
-      onCredential({ oauth_code: event.data.code, redirect_uri: expected.redirectUri });
+      onCredential({ code: event.data.code, redirect_uri: expected.redirectUri });
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);

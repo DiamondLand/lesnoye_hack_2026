@@ -521,6 +521,30 @@ class TravelTest(unittest.TestCase):
             token = jwt.encode({**claims, "aud": "different"}, key, algorithm="RS256")
             self.call("POST", "/auth/telegram", 401, json={"id_token": token})
 
+    def test_telegram_oauth_login_and_link(self):
+        profile = self.register("oauth_link")["user"]
+        path = "/auth/telegram/oauth"
+        callback = "https://map.oak-jads.ru/telegram-callback.html"
+        with (
+            patch("src.service.auth_service.TelegramService.exchange_code", return_value="token")
+            as exchange,
+            patch("src.service.auth_service.TelegramService.verify", return_value=3003),
+        ):
+            for field in ("code", "oauth_code"):
+                with self.subTest(field=field):
+                    body = {field: "browser-code", "redirect_uri": callback}
+                    linked = self.call("POST", path + "/link", json=body)
+                    self.assertEqual(linked["telegram_id"], 3003)
+                    self.client.headers.pop("Authorization")
+                    session = self.call("POST", path, json=body)
+                    self.assertEqual(session["user"]["id"], profile["id"])
+                    self.use(session)
+                    self.assertEqual(exchange.call_args.args[0].code, "browser-code")
+                    self.assertEqual(exchange.call_args.args[0].redirect_uri, callback)
+            self.call("POST", path, 422, json={**body, "code": "another-code"})
+            self.call("POST", path, 422, json={"redirect_uri": callback})
+            self.assertEqual(exchange.call_count, 4)
+
     def test_telegram_registration_and_first_password(self):
         email = "telegram@example.org"
         body = {"email": email, "telegram": telegram_data(2002), "code": self.code(email)}
@@ -1854,11 +1878,14 @@ class TravelTest(unittest.TestCase):
             settings,
             {
                 "language": "ru",
-                "map_theme": "light",
+                "map_theme": "system",
                 "email_notifications": True,
                 "private_profile": False,
             },
         )
+        for theme in ("light", "system"):
+            self.call("PATCH", "/settings", json={"map_theme": theme})
+            self.assertEqual(self.call("GET", "/settings")["map_theme"], theme)
         changed = self.call(
             "PATCH",
             "/settings",
@@ -1923,10 +1950,34 @@ class MailTest(unittest.TestCase):
             recovery_html = recovery.get_body(preferencelist=("html",)).get_content()
             self.assertIn("Восстановление пароля", recovery_html)
             self.assertIn("654321", recovery_html)
-            self.assertIn("background-color:#103f30", registration_html)
-            self.assertIn("background-color:#103f30", recovery_html)
             with patch.object(config, "MODE", "PROD"), self.assertRaises(HTTPException):
                 MailService.send_code("demo@example.org", "register", "999999")
+
+    def test_code_emails(self):
+        from src.service.mail_service import MailService
+
+        with (
+            patch.object(config, "MODE", "PROD"),
+            patch.object(MailService, "_deliver") as deliver,
+        ):
+            for purpose in confirmation.PURPOSE_REQUIRES_EXISTING_USER:
+                with self.subTest(purpose=purpose):
+                    deliver.reset_mock()
+                    MailService.send_code("demo@example.org", purpose, "012345")
+                    deliver.assert_called_once()
+                    message = BytesParser(policy=policy.default).parsebytes(
+                        deliver.call_args.args[0].as_bytes()
+                    )
+                    plain = message.get_body(preferencelist=("plain",)).get_content()
+                    html = message.get_body(preferencelist=("html",)).get_content()
+                    self.assertIn("Пунктир", message["Subject"])
+                    self.assertIn("Пунктир", html)
+                    self.assertIn("background-color:#111a3a", html)
+                    self.assertNotIn("cid:", html)
+                    for body in (plain, html):
+                        self.assertEqual(body.count("012345"), 1)
+                        self.assertIn("10 минут", body)
+                        self.assertIn("Никому не сообщайте", body)
 
     def test_smtp_none_security_and_sender(self):
         from unittest.mock import MagicMock
@@ -1952,3 +2003,6 @@ class MailTest(unittest.TestCase):
         self.assertEqual(message["From"], "noreply@testdomain.com")
         self.assertEqual(message["To"], "user@example.org")
         self.assertIn("SMTP работает", message.get_body(preferencelist=("plain",)).get_content())
+        html = message.get_body(preferencelist=("html",)).get_content()
+        self.assertIn("SMTP работает", html)
+        self.assertNotIn("Код действует", html)

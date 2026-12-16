@@ -35,7 +35,7 @@ export function Loading() {
 export function Failure({ error, retry }: { error: Error | null; retry?: () => void }) {
   return (
     <div className="error" role="alert">
-      <span>{error?.message || 'Не удалось загрузить данные.'}</span>
+      <span>{error?.message || 'Не удалось загрузить данные'}</span>
       {retry && (
         <button className="text-button" onClick={retry}>
           Повторить

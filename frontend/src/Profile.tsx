@@ -69,7 +69,7 @@ export function Profile({
         <div className="traveler-identity">
           <h2>{user.display_name || 'Путешественник'}</h2>
           <p>
-            {home && <>{home.name} · </>}С нами с {date(user.created_at)}
+            {home && <>{home.name}</>}
           </p>
           <div className="traveler-photo">
             <label className="button secondary upload-button">
@@ -85,7 +85,7 @@ export function Profile({
                   if (file)
                     void action.run(async () => {
                       if (file.size > 2 * 1024 * 1024)
-                        throw new Error('Выберите изображение до 2 МБ и 4 мегапикселей.');
+                        throw new Error('Выберите изображение до 2 МБ и 4 мегапикселей');
                       const body = new FormData();
                       body.append('file', file);
                       await api('/auth/me/avatar', { method: 'PUT', body });
@@ -121,7 +121,7 @@ export function Profile({
               await navigator.clipboard.writeText(String(user.id));
               notice('ID скопирован');
             } catch {
-              notice('Не удалось скопировать. Ваш ID — ' + user.id);
+              notice('Не удалось скопировать ваш ID — ' + user.id);
             }
           }}
         >
@@ -250,7 +250,7 @@ export function Profile({
         {section === 'preferences' && (
           <section className="panel settings-panel">
             <h2>Настройки</h2>
-            <p className="muted">Изменения сохраняются автоматически.</p>
+            <p className="muted">Изменения сохраняются автоматически</p>
             {settings.isPending ? (
               <Loading />
             ) : settings.error ? (
@@ -273,9 +273,9 @@ export function Profile({
                       })
                     }
                     options={[
+                      { value: 'system', label: 'Как на устройстве' },
                       { value: 'dark', label: 'Тёмное' },
                       { value: 'light', label: 'Светлое' },
-                      { value: 'system', label: 'Как на устройстве' },
                     ]}
                   />
                 </div>
@@ -359,7 +359,7 @@ export function Profile({
                     onCredential={(credential: TelegramCredential) =>
                       void action.run(async () => {
                         const path =
-                          'oauth_code' in credential
+                          'code' in credential
                             ? '/auth/telegram/oauth/link'
                             : '/auth/telegram/link';
                         await send(path, credential);
@@ -372,8 +372,7 @@ export function Profile({
               </div>
               {!user.telegram_id && getTelegramMiniAppData() && (
                 <p className="muted telegram-mini-hint">
-                  Вы открыли приложение внутри Telegram — кнопка использует защищённые данные Mini
-                  App.
+                  Вы открыли приложение внутри Telegram — кнопка использует защищённые данные Mini App
                 </p>
               )}
             </div>
@@ -434,7 +433,7 @@ export function Profile({
           <>
             <section className="panel settings-panel">
               <h2>Мои данные</h2>
-              <p className="muted">Скачайте копию данных о путешествиях в формате JSON.</p>
+              <p className="muted">Скачайте копию данных о путешествиях в формате JSON</p>
               <button
                 className="button secondary"
                 disabled={action.busy}
@@ -456,7 +455,7 @@ export function Profile({
             <section className="panel settings-panel">
               <h2>Удаление аккаунта</h2>
               <p className="muted">
-                Все посещения, поездки и фотографии будут удалены безвозвратно.
+                Все посещения, поездки и фотографии будут удалены безвозвратно
               </p>
               <button className="text-button danger-text" onClick={() => setSecurity('delete')}>
                 Удалить мой аккаунт
@@ -533,7 +532,7 @@ function SecurityModal({
             } else if (kind === 'email') {
               await send('/auth/email/change', { new_email: email, password: current, code });
             } else {
-              if (!confirmed) throw new Error('Поставьте отметку, если готовы удалить данные.');
+              if (!confirmed) throw new Error('Поставьте отметку, если готовы удалить данные');
               await send('/auth/me', { code }, 'DELETE');
               onLogout();
               return;
@@ -550,8 +549,8 @@ function SecurityModal({
       >
         <p className="muted">
           {kind === 'delete'
-            ? 'Это действие нельзя отменить. Сначала можно скачать данные в профиле.'
-            : `Для подтверждения отправим код ${kind === 'email' ? 'на новый адрес' : `на ${user.email}`}.`}
+            ? 'Это действие нельзя отменить — сначала можно скачать данные в профиле'
+            : `Для подтверждения отправим код ${kind === 'email' ? 'на новый адрес' : `на ${user.email}`}`}
         </p>
         {kind === 'email' && (
           <label>

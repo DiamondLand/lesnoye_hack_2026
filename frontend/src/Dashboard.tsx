@@ -85,12 +85,9 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
           <div className="next-adventure">
             <span>Куда дальше?</span>
             <p>
-              Ваша следующая история
-              <br />
-              начинается с новой локации.
             </p>
             <button className="button primary" onClick={() => onAdd()}>
-              <Plus size={17} />Я здесь был
+              <Plus size={17} />Уже были здесь?
             </button>
           </div>
         </aside>
@@ -98,7 +95,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
       <section className="quick-search panel">
         <div>
           <h2>У каждой локации — своя история</h2>
-          <p>Найдите город или локацию и добавьте её на карту.</p>
+          <p>Найдите город или локацию и добавьте её на карту</p>
         </div>
         <PlaceSearch label="Поиск по России" onSelect={(place) => onAdd({ place })} />
       </section>
@@ -134,8 +131,9 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
             </button>
           }
         >
-          Вспомните поездку, которую хочется сохранить. Дальнее путешествие или прогулка по
-          соседнему городу — всё считается.
+          Вспомните поездку, которую хочется сохранить
+          <br />
+          Дальнее путешествие или прогулка по соседнему городу — всё считается
         </Empty>
       )}
       {selectedVisit && (

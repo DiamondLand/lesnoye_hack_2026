@@ -55,9 +55,7 @@ export function Achievements() {
         <div>
           <h2>Каждое открытие имеет значение</h2>
           <p>
-            Ваши путешествия превращаются в достижения.
-            <br />
-            Продолжайте исследовать — впереди ещё столько мест.
+            Ваши путешествия превращаются в достижения
           </p>
           <span>
             {count} из {result.data.length} достижений получено
@@ -104,7 +102,7 @@ export function Achievements() {
       </div>
       {!items.length && (
         <Empty title="Все открытия ещё впереди">
-          Добавьте посещение, чтобы получить первое достижение.
+          Добавьте посещение, чтобы получить первое достижение
         </Empty>
       )}
     </>
@@ -164,7 +162,7 @@ export function Collections({ onAdd }: { onAdd: AddVisit }) {
                         disabled={c.visited_ids.includes(p.place_id!)}
                         onClick={() => onAdd({ place: p })}
                       >
-                        {c.visited_ids.includes(p.place_id!) ? 'Уже отмечено' : 'Я здесь был'}
+                        {c.visited_ids.includes(p.place_id!) ? 'В дневнике' : 'Уже были здесь?'}
                       </button>
                     </li>
                   ))}

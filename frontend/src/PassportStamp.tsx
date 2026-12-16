@@ -31,7 +31,7 @@ export function PassportStamp({ stamp, large = false }: { stamp: Stamp; large?: 
       aria-label={`${place.name}, ${opened_on.split('-').reverse().join('.')}`}
     >
       <div className="passport-stamp-rim">
-        <span className="passport-stamp-label">Был здесь</span>
+        <span className="passport-stamp-label">Уже были здесь?</span>
         <div className="passport-stamp-emblem">
           {arms && !failed ? (
             <img

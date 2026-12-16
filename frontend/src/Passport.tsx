@@ -248,7 +248,7 @@ function PassportBook({
             tabIndex={decorative ? -1 : 0}
             onClick={() => onAdd()}
           >
-            Я здесь был <Plus size={15} />
+            Уже были здесь? <Plus size={15} />
           </button>
         </div>
       )}
@@ -273,7 +273,7 @@ function PassportBook({
       className="passport-reader"
       tabIndex={0}
       role="group"
-      aria-label="Страницы паспорта. Используйте стрелки влево и вправо."
+      aria-label="Листайте страницы паспорта стрелками влево и вправо"
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault();

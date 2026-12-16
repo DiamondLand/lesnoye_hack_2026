@@ -63,6 +63,15 @@ class TelegramOAuthSchema(InputSchema):
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)
     ]
 
+    @model_validator(mode="before")
+    @classmethod
+    def accept_legacy_code(cls, data: object) -> object:
+        # Уже открытые вкладки предыдущей версии сайта отправляют oauth_code.
+        if isinstance(data, dict) and "oauth_code" in data and "code" not in data:
+            data = data.copy()
+            data["code"] = data.pop("oauth_code")
+        return data
+
 
 class RegisterSchema(CodeSchema):
     password: Password | None = None

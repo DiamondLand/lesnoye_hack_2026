@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, MapPin, Eye, EyeOff } from 'lucide-react';
-import { send, setToken, queryClient, useApi } from './api';
+import { send, setToken, queryClient, statusText, useApi } from './api';
 import type { Session } from './types';
 import { Failure, useAction } from './ui';
 import {
@@ -50,7 +50,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
   }
   function continueWithTelegram(credential: TelegramCredential) {
     void run(async () => {
-      const path = 'oauth_code' in credential ? '/auth/telegram/oauth' : '/auth/telegram';
+      const path = 'code' in credential ? '/auth/telegram/oauth' : '/auth/telegram';
       await login(await send<Session>(path, credential));
     });
   }
@@ -79,13 +79,13 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
             <MapPin size={16} /> Места остаются с нами
           </span>
           <h1>
-            Вся страна.
+            Вся страна
             <br />
-            Твоя история.
+            Твоя история
           </h1>
           <p>
             Соберите места, в которых побывали,
-            <br />и моменты, к которым хочется вернуться.
+            <br />и моменты, к которым хочется вернуться
           </p>
         </div>
         <p className="auth-caption">Личная карта ваших путешествий по России</p>
@@ -126,10 +126,10 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
           <h2>{title}</h2>
           <p className="muted">
             {mode === 'login'
-              ? 'Войдите, чтобы продолжить путешествие.'
+              ? 'Войдите, чтобы продолжить путешествие'
               : mode === 'register'
-                ? 'Отмечайте открытия. Сохраняйте впечатления.'
-                : 'Отправим код подтверждения на вашу почту.'}
+                ? 'Отмечайте открытия и сохраняйте впечатления'
+                : 'Отправим код подтверждения на вашу почту'}
           </p>
           <label>
             Электронная почта
@@ -184,7 +184,11 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="6 цифр"
                   />
-                  <small>{deliveryMessage} Код действует 10 минут.</small>
+                  <small>
+                    {statusText(deliveryMessage)}
+                    <br />
+                    Код действует 10 минут
+                  </small>
                 </label>
               )}
             </>
@@ -210,7 +214,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
           />
           {!miniAppData && !telegramConfig.data?.client_id && (
             <small className="telegram-config-hint">
-              Для браузерного входа администратору нужно указать Telegram Bot Token в настройках backend.
+              Для браузерного входа администратору нужно указать Telegram Bot Token в настройках backend
             </small>
           )}
           {sent && (
@@ -221,7 +225,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
               onClick={() =>
                 void run(async () => {
                   if (Date.now() - sentAt < 60_000)
-                    throw new Error('Повторная отправка доступна через минуту после предыдущей.');
+                    throw new Error('Повторная отправка доступна через минуту после предыдущей');
                   const response = await send<{ message: string }>('/auth/code', { email, purpose: mode });
                   setDeliveryMessage(response.message);
                   setSentAt(Date.now());

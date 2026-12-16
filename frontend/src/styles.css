@@ -1724,18 +1724,12 @@ summary {
   min-height: 100dvh;
   display: grid;
   grid-template-columns: 1.1fr 1fr;
-  background: #0a0d17;
-  color: #eef1f8;
-  --input: #0e1321;
-  --panel: #121726;
-  --border: #252d43;
-  --muted: #99a3bb;
-  --accent: #8fa9ff;
-  --accent-text: #0b1020;
-  --text: #eef1f8;
-  color-scheme: dark;
+  background: var(--bg);
+  color: var(--text);
 }
 .auth-story {
+  color: #eef1f8;
+  --gold: #e6c384;
   position: relative;
   min-height: 100dvh;
   padding: 48px 55px;
@@ -3809,13 +3803,11 @@ input:not([type='checkbox'], [type='file']):focus, select:focus, textarea:focus 
 .telegram-login-button { border-radius: var(--r-m); }
 
 /* Экран входа */
-.auth-page { background: #0a0d17; }
 .auth-story { background: radial-gradient(ellipse at 25% 25%, #3b56c255, transparent 62%), linear-gradient(160deg, #111a3a, #0a0d17 75%); border-right: 1px solid #ffffff12; }
 .auth-story h1 { font-family: Manrope, 'Segoe UI', sans-serif; font-weight: 750; letter-spacing: -0.045em; text-shadow: none; }
 .auth-story-copy > p, .story-tag { color: #c6cde0; }
 .auth-story .brand { color: #eef1f8; }
 .auth-form h2 { font-family: Manrope, 'Segoe UI', sans-serif; font-weight: 750; }
-.auth-page .primary { background: linear-gradient(180deg, #a3b9ff, #7f9bfa); color: #0b1020; }
 
 @media (max-width: 1250px) {
   .stat:not(.level-stat) strong { font-size: 32px; }
@@ -3833,4 +3825,27 @@ input:not([type='checkbox'], [type='file']):focus, select:focus, textarea:focus 
   .page-heading h1 { font-size: 21px; }
   .progress-hero h2 { font-size: 19px; }
   .stats-strip { padding-block: 20px; }
+}
+html {
+    text-rendering: optimizelegibility;
+}
+
+*::-webkit-scrollbar {
+    display: none;
+}
+
+* {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+
+body {
+    unicode-bidi: plaintext;
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:focus {
+    transition:
+        background-color 0s 600000s,
+        color 0s 600000s !important;
 }

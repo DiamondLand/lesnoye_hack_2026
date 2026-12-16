@@ -59,7 +59,7 @@ export function VisitEditor({
             : 'Добавить локацию в маршрут'
           : v
             ? 'Редактировать воспоминание'
-            : 'Я здесь был'
+            : 'Уже были здесь?'
       }
       onClose={() => {
         if (!busy && !upload.busy) changed();
@@ -70,7 +70,7 @@ export function VisitEditor({
         onSubmit={(e) => {
           e.preventDefault();
           void run(async () => {
-            if (!custom && !place) throw new Error('Выберите локацию из результатов поиска.');
+            if (!custom && !place) throw new Error('Выберите локацию из результатов поиска');
             const location = custom
               ? {
                   point: {
@@ -107,7 +107,7 @@ export function VisitEditor({
               .map((s) => s.trim())
               .filter(Boolean);
             if (emotionList.length > 12 || emotionList.some((s) => s.length > 40))
-              throw new Error('Укажите до 12 эмоций, не больше 40 символов каждая.');
+              throw new Error('Укажите до 12 эмоций, не больше 40 символов каждая');
             const saved = await send<Visit>(
               `/visits${v ? `/${v.id}` : ''}`,
               {
@@ -138,8 +138,8 @@ export function VisitEditor({
       >
         <p className="muted">
           {planning
-            ? 'Выберите локацию, которую хотите посетить в этом путешествии. Отметка о посещении не создаётся.'
-            : 'Локация, день и немного того, что хочется запомнить.'}
+            ? 'Выберите локацию для этого путешествия — отметка о посещении не создаётся'
+            : 'Локация, день и немного того, что хочется запомнить'}
         </p>
         <div className="segmented">
           <button
@@ -200,7 +200,7 @@ export function VisitEditor({
               className="text-button"
               onClick={() => {
                 if (!navigator.geolocation) {
-                  upload.setError(new Error('Геолокация недоступна в этом браузере.'));
+                  upload.setError(new Error('Геолокация недоступна в этом браузере'));
                   return;
                 }
                 navigator.geolocation.getCurrentPosition(
@@ -211,7 +211,7 @@ export function VisitEditor({
                   () =>
                     upload.setError(
                       new Error(
-                        'Не удалось определить координаты. Разрешите геолокацию или укажите их вручную.',
+                        'Не удалось определить координаты — разрешите геолокацию или укажите их вручную',
                       ),
                     ),
                   { timeout: 10000 },
@@ -291,7 +291,7 @@ export function VisitEditor({
               <div className="editor-section-heading">
                 <div>
                   <h3>Фотографии</h3>
-                  <p>Добавьте детали, к которым захочется вернуться.</p>
+                  <p>Добавьте детали, к которым захочется вернуться</p>
                 </div>
                 <span className="editor-count">{photos.length}/30</span>
               </div>
@@ -327,10 +327,10 @@ export function VisitEditor({
                     e.target.value = '';
                     void upload.run(async () => {
                       if (files.length + photos.length > 30)
-                        throw new Error('В записи может быть не больше 30 фотографий.');
+                        throw new Error('В записи может быть не больше 30 фотографий');
                       for (const file of files) {
                         if (file.size > 12 * 1024 * 1024)
-                          throw new Error(`${file.name}: размер больше 12 МБ.`);
+                          throw new Error(`${file.name}: размер больше 12 МБ`);
                         const body = new FormData();
                         body.append('file', file);
                         const photo = await api<Photo>('/photos', { method: 'POST', body });
@@ -342,7 +342,7 @@ export function VisitEditor({
                   }}
                 />
               </label>
-              <small>JPEG, PNG или WebP, до 12 МБ на снимок.</small>
+              <small>JPEG, PNG или WebP, до 12 МБ на снимок</small>
               {drafts.data?.some((p) => !photos.includes(p.id)) && (
                 <details>
                   <summary>Выбрать из загруженных</summary>

@@ -24,11 +24,11 @@ export function StampCelebration({ visit, onClose }: { visit: Visit; onClose: ()
         ) : (
           <div className="passport-celebration-loading" role="status">
             <Check size={36} />
-            <p>{visit.name} — в вашей истории.</p>
+            <p>{visit.name} — в вашей истории</p>
             {result.isPending ? (
               <span>Открываем паспорт…</span>
             ) : (
-              <span>Штамп появится в паспорте при следующем открытии.</span>
+              <span>Штамп появится в паспорте при следующем открытии</span>
             )}
           </div>
         )}
@@ -39,8 +39,8 @@ export function StampCelebration({ visit, onClose }: { visit: Visit; onClose: ()
         {stamp && (
           <p className="passport-celebration-note">
             {stamp.opened_on < visit.visited_on
-              ? 'Ещё одно воспоминание. Штамп хранит дату первого посещения.'
-              : 'Ещё одна локация стала частью вашей истории.'}
+              ? 'Воспоминание добавлено, а на штампе осталась дата первого посещения'
+              : 'Ещё одна локация стала частью вашей истории'}
           </p>
         )}
         <div className="passport-celebration-actions">

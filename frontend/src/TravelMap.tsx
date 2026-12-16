@@ -820,25 +820,25 @@ export function TravelMap({ onAdd, route, routeLine = true }: {
         <div className="map-legend">
           {routePlanning ? (
             <>
-              <span className="route-map-hint">Номера — порядок остановок · стрелки — переход к следующей точке</span>
+              <span className="route-map-hint">Номера показывают порядок остановок, стрелки ведут к следующей точке</span>
               <span>
                 <i style={{ background: mapColors.empty }} />
                 Вне маршрута
               </span>
               <span>
                 <i className="map-legend-scale" />
-                Больше городов в маршруте → насыщеннее
+                Чем больше городов в маршруте, тем насыщеннее цвет
               </span>
             </>
           ) : (
             <>
               <span>
                 <i style={{ background: mapColors.empty }} />
-                Нет посещённых городов
+                Города и регионы, где вы ещё не были
               </span>
               <span>
                 <i className="map-legend-scale" />
-                Больше городов → насыщеннее
+                Чем больше городов вы посетили, тем насыщеннее цвет
               </span>
             </>
           )}
@@ -889,7 +889,7 @@ export function TravelMap({ onAdd, route, routeLine = true }: {
                             : 'Добавить в маршрут'
                           : visitedCities.has(p.place_id)
                             ? 'В дневнике'
-                            : 'Добавить'}
+                            : 'Уже были здесь?'}
                       </span>
                     </button>
                   ))}
@@ -925,7 +925,7 @@ export function TravelMap({ onAdd, route, routeLine = true }: {
             !landmarks.isPending &&
             !cities.data?.length &&
             !landmarks.data?.length && (
-              <p className="muted">В этом регионе ещё нет локаций в каталоге.</p>
+              <p className="muted">В этом регионе ещё нет локаций в каталоге</p>
             )}
         </div>
       )}

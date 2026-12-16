@@ -21,10 +21,12 @@ export const setToken = (value: string | null) => {
   if (value) sessionStorage.setItem(TOKEN, value);
   else sessionStorage.removeItem(TOKEN);
 };
+export const statusText = (message: string) =>
+  message.replace(/([^.])\.$/u, '$1').replace(/([^\s.])\. (?=[А-ЯЁ])/gu, '$1 · ');
 export class ApiError extends Error {
   status: number;
   constructor(message: string, status: number) {
-    super(message);
+    super(statusText(message));
     this.status = status;
   }
 }
@@ -39,7 +41,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     response = await fetch(`/api/v1${path}`, { ...options, headers });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
-    throw new ApiError('Нет связи с сервером. Проверьте подключение и повторите попытку.', 0);
+    throw new ApiError('Нет связи с сервером — проверьте подключение и повторите попытку', 0);
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
@@ -51,8 +53,8 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
       typeof data.detail === 'string'
         ? data.detail
         : Array.isArray(data.detail)
-          ? data.detail.map((e: { msg: string }) => e.msg.replace('Value error, ', '')).join('. ')
-          : 'Не удалось выполнить действие. Повторите попытку.';
+          ? data.detail.map((e: { msg: string }) => e.msg.replace('Value error, ', '')).join(' · ')
+          : 'Не удалось выполнить действие — повторите попытку';
     throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as T;
@@ -73,8 +75,8 @@ export async function all<T>(path: string, limit = 500, signal?: AbortSignal): P
     if (page.length < limit) return result;
   }
 }
-export const useApi = <T>(path: string) =>
-  useQuery({ queryKey: [path], queryFn: ({ signal }) => api<T>(path, { signal }) });
+export const useApi = <T>(path: string, enabled = true) =>
+  useQuery({ queryKey: [path], enabled, queryFn: ({ signal }) => api<T>(path, { signal }) });
 export const useAll = <T>(path: string, limit = 500) =>
   useQuery({ queryKey: [path, 'all'], queryFn: ({ signal }) => all<T>(path, limit, signal) });
 export const refresh = () => queryClient.invalidateQueries();

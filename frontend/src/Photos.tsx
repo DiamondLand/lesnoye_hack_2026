@@ -40,7 +40,7 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
                 for (let i = 0; i < files.length; i++) {
                   const f = files[i];
                   setUploaded(`Загружаем ${i + 1} из ${files.length}`);
-                  if (f.size > 12 * 1024 * 1024) throw new Error(`${f.name}: размер больше 12 МБ.`);
+                  if (f.size > 12 * 1024 * 1024) throw new Error(`${f.name}: размер больше 12 МБ`);
                   const body = new FormData();
                   body.append('file', f);
                   await api('/photos', { method: 'POST', body });
@@ -86,7 +86,7 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
             drafts ? 'Все фотографии нашли свою локацию' : 'Воспоминания начинаются с одного кадра'
           }
         >
-          Загрузите снимки из поездки. Если в них есть координаты, мы предложим локацию.
+          Загрузите снимки из поездки — если в них есть координаты, мы предложим локацию
         </Empty>
       )}
       {selected && (
@@ -106,8 +106,8 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
             </p>
             {!selected.visit_id && (
               <p className="muted">
-                Проверьте локацию и дату перед сохранением. Оригинальные GPS-данные могут
-                отсутствовать.
+                Проверьте локацию и дату перед сохранением — исходные GPS-данные могут
+                отсутствовать
               </p>
             )}
             {action.error && <Failure error={action.error} />}
@@ -117,7 +117,7 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
                 onClick={() => {
                   const visit = visits.data?.find((v) => v.id === selected.visit_id);
                   if (selected.visit_id && !visit) {
-                    action.setError(new Error('Запись ещё загружается. Повторите попытку.'));
+                    action.setError(new Error('Запись ещё загружается — повторите попытку'));
                     return;
                   }
                   setSelected(null);

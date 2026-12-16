@@ -39,10 +39,10 @@ function NearbyStops({ from, to, position, tripId, cities, regions, existing, on
       ? [{ city, progress, deviation }] : [];
   }).sort((a, b) => a.deviation - b.deviation).slice(0, 8)
     .sort((a, b) => a.progress - b.progress);
-  if (!nearby.length) return <div className="route-suggestions muted">Между {from.name} и {to.name} вариантов заезда рядом с направлением пока нет.</div>;
+  if (!nearby.length) return <div className="route-suggestions muted">На участке {from.name} — {to.name} пока нет предложений для остановки</div>;
   return <details className="route-suggestions">
     <summary>Куда заехать между {from.name} и {to.name} <span>{nearby.length} городов</span></summary>
-    <p>Города рядом с направлением поездки. Дороги и доступность проезда здесь не проверяются.</p>
+    <p>Это города рядом с маршрутом — возможность проезда нужно проверить отдельно</p>
     <div className="route-suggestion-list">{nearby.map(({ city }) => <div key={city.place_id}>
       <span><strong>{city.name}</strong><small>{regions.get(city.region_code) || city.region_code}</small></span>
       <button type="button" className="text-button" onClick={() => onAdd({ place: city, tripId, position })}>
@@ -162,7 +162,7 @@ export function VisitDetails({
         <p className="visit-detail-meta">
           {date(visit.visited_on)} · {visit.region_code}
         </p>
-        <p className="memory visit-detail-memory">{visit.memory || 'Воспоминание пока без заметки.'}</p>
+        <p className="memory visit-detail-memory">{visit.memory || 'Воспоминание пока без заметки'}</p>
         <div className="chips">
           {visit.emotions.map((e) => (
             <span key={e}>{e}</span>
@@ -183,7 +183,7 @@ export function VisitDetails({
               void action.run(async () => {
                 await api(`/visits/${visit.id}`, { method: 'DELETE' });
                 void refresh();
-                notice('Воспоминание удалено');
+                notice('Воспоминание стёрто');
                 onClose();
               });
             }}
@@ -283,8 +283,8 @@ export function Diary({ onAdd }: { onAdd: AddVisit }) {
           }
         >
           {visits.data.length
-            ? 'Измените запрос или фильтры.'
-            : 'Начните с любимого города или недавней поездки.'}
+            ? 'Измените запрос или фильтры'
+            : 'Начните с любимого города или недавней поездки'}
         </Empty>
       )}
       {filtered.length > page * 12 && (
@@ -428,7 +428,7 @@ export function Trips() {
                     <ArrowUpRight size={20} />
                   </h3>
                   <p className="line-clamp">
-                    {t.description || 'Добавьте локации, чтобы спланировать маршрут.'}
+                    {t.description || 'Добавьте локации, чтобы спланировать маршрут'}
                   </p>
                   <span className="trip-count">
                     {route.length} локаций в маршруте
@@ -450,7 +450,7 @@ export function Trips() {
             </button>
           }
         >
-          Выходные за городом или большая поездка через всю страну — соберите маршрут целиком.
+          Выходные за городом или большая поездка через всю страну — соберите маршрут целиком
         </Empty>
       )}
       {create && (
@@ -527,7 +527,7 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
       <div className="section-heading">
         <div>
           <h2>Маршрут путешествия</h2>
-          <p>Точки идут по порядку — между соседними городами можно продолжить путь.</p>
+          <p>Точки идут по порядку — между соседними городами можно продолжить путь</p>
         </div>
         <span className="muted">{visits.length} локаций</span>
       </div>
@@ -658,7 +658,7 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
             </button>
           }
         >
-          Добавьте локации — они появятся на карте маршрута. Отмечать посещение при этом не нужно.
+          Добавьте локации на карту маршрута без отметки о посещении
         </Empty>
       )}
       {action.error && <Failure error={action.error} />}

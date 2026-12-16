@@ -66,11 +66,11 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
         <div>
           <Users size={30} />
           <h2>
-            У каждого своя карта.
+            У каждого своя карта
             <br />
             Что у вас общего?
           </h2>
-          <p>Сравните посещённые города с другом и найдите идеи для следующей поездки.</p>
+          <p>Сравните посещённые города с другом и найдите идеи для следующей поездки</p>
         </div>
         <div className="compare-form">
           <p>
@@ -79,7 +79,7 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
               className="text-button"
               onClick={() => {
                 if (!navigator.clipboard) {
-                  setCopyError(new Error('Выделите ID и скопируйте вручную.'));
+                  setCopyError(new Error('Выделите ID и скопируйте вручную'));
                   return;
                 }
                 navigator.clipboard
@@ -87,7 +87,7 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
                   .then(() => notice('ID скопирован'))
                   .catch(() =>
                     setCopyError(
-                      new Error('Не удалось скопировать. Выделите ID и скопируйте вручную.'),
+                      new Error('Не удалось скопировать ID — выделите его и скопируйте вручную'),
                     ),
                   );
               }}
@@ -118,7 +118,9 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
             </button>
           </form>
           <small>
-            Друг найдёт свой ID здесь или в профиле. Его профиль должен быть открыт для сравнения.
+            Друг найдёт свой ID здесь или в профиле
+            <br />
+            Его профиль должен быть открыт для сравнения
           </small>
           {copyError && <Failure error={copyError} />}
         </div>
@@ -150,10 +152,10 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
           </div>
           <p className="compare-result">
             {data.winner === 'tie'
-              ? 'Вы открыли одинаковое количество городов.'
+              ? 'Вы открыли одинаковое количество городов'
               : data.winner === 'me'
-                ? `Вы посетили на ${data.difference} городов больше.`
-                : `У друга на ${data.difference} городов больше. Впереди новые открытия!`}
+                ? `Вы посетили на ${data.difference} городов больше`
+                : `У друга на ${data.difference} городов больше — впереди новые открытия!`}
           </p>
           <section className="panel map-panel">
             <div className="map-toolbar">
@@ -218,20 +220,21 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
                   <strong>{p.name}</strong>
                   <small>{p.region_code}</small>
                 </span>
-                <span className="text-button">Я здесь был</span>
+                <span className="text-button">Уже были здесь?</span>
               </button>
             ))}
           </div>
           {!data[filter].length && (
             <Empty title="Таких городов пока нет">
-              Попробуйте другую вкладку или добавьте новые посещения.
+              Попробуйте другую вкладку или добавьте новые посещения
             </Empty>
           )}
         </>
       ) : (
         <Empty title="Путешествовать интереснее вместе">
-              Введите ID друга, чтобы увидеть ваши общие локации. Личные фотографии, заметки и даты
-          поездок остаются приватными.
+          Введите ID друга, чтобы увидеть ваши общие локации
+          <br />
+          Личные фотографии, заметки и даты поездок остаются приватными
         </Empty>
       )}
     </>
