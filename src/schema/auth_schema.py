@@ -126,6 +126,11 @@ class UserSchema(BaseModel):
     home_region_code: str | None = None
     has_avatar: bool = False
 
+    @field_validator("home_region_code")
+    @classmethod
+    def normalize_legacy_region(cls, value: str | None) -> str | None:
+        return {"UA-43": "RU-CR", "UA-40": "RU-SV"}.get(value, value)
+
 
 class UserUpdateSchema(InputSchema):
     display_name: DisplayName | None = None

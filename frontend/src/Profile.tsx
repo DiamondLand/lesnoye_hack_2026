@@ -25,6 +25,7 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
   return (
     <div className="profile-layout">
       <section className="panel profile-card">
+        <span className="profile-eyebrow">Личный профиль</span>
         <div className="profile-avatar">
           {user.has_avatar ? (
             <ProtectedImage
@@ -38,76 +39,80 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
         </div>
         <h2>{user.display_name || 'Путешественник'}</h2>
         <p>{telegramOnly ? 'Вход через Telegram' : user.email}</p>
-        <small>ID для сравнения карт: {user.id}</small>
-        <small>С нами с {date(user.created_at)}</small>
-        <label className="button secondary upload-button">
-          <Upload size={16} />
-          Изменить фото
-          <input
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            disabled={action.busy}
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              e.target.value = '';
-              if (file)
+        <div className="profile-details">
+          <span>ID для сравнения карт: {user.id}</span>
+          <span>С нами с {date(user.created_at)}</span>
+        </div>
+        <div className="profile-card-actions">
+          <label className="button secondary upload-button">
+            <Upload size={16} />
+            Изменить фото
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={action.busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file)
+                  void action.run(async () => {
+                    if (file.size > 2 * 1024 * 1024)
+                      throw new Error('Выберите изображение до 2 МБ и 4 мегапикселей.');
+                    const body = new FormData();
+                    body.append('file', file);
+                    await api('/auth/me/avatar', { method: 'PUT', body });
+                    window.dispatchEvent(new Event('avatar-updated'));
+                    void refresh();
+                    notice('Аватар обновлён');
+                  });
+              }}
+            />
+          </label>
+          {user.has_avatar && (
+            <button
+              className="text-button"
+              disabled={action.busy}
+              onClick={() =>
                 void action.run(async () => {
-                  if (file.size > 2 * 1024 * 1024)
-                    throw new Error('Выберите изображение до 2 МБ и 4 мегапикселей.');
-                  const body = new FormData();
-                  body.append('file', file);
-                  await api('/auth/me/avatar', { method: 'PUT', body });
-                  window.dispatchEvent(new Event('avatar-updated'));
+                  await api('/auth/me/avatar', { method: 'DELETE' });
                   void refresh();
-                  notice('Аватар обновлён');
-                });
-            }}
-          />
-        </label>
-        {user.has_avatar && (
+                })
+              }
+            >
+              Удалить фото
+            </button>
+          )}
           <button
-            className="text-button"
+            className="button secondary"
             disabled={action.busy}
             onClick={() =>
               void action.run(async () => {
-                await api('/auth/me/avatar', { method: 'DELETE' });
-                void refresh();
+                const data = await api('/profile/export');
+                download(
+                  new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
+                  'punktir-my-travels.json',
+                );
+                notice('Данные выгружены');
               })
             }
           >
-            Удалить фото
+            <Download size={16} />
+            Скачать данные
           </button>
-        )}
-        <button
-          className="button secondary"
-          disabled={action.busy}
-          onClick={() =>
-            void action.run(async () => {
-              const data = await api('/profile/export');
-              download(
-                new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-                'punktir-my-travels.json',
-              );
-              notice('Данные выгружены');
-            })
-          }
-        >
-          <Download size={16} />
-          Скачать мои данные
-        </button>
-        <button
-          className="text-button"
-          disabled={action.busy}
-          onClick={() =>
-            void action.run(async () => {
-              await api('/auth/logout/current', { method: 'POST' });
-              onLogout();
-            })
-          }
-        >
-          <LogOut size={16} />
-          Выйти из аккаунта
-        </button>
+          <button
+            className="text-button profile-logout"
+            disabled={action.busy}
+            onClick={() =>
+              void action.run(async () => {
+                await api('/auth/logout/current', { method: 'POST' });
+                onLogout();
+              })
+            }
+          >
+            <LogOut size={16} />
+            Выйти из аккаунта
+          </button>
+        </div>
       </section>
       <div className="profile-sections">
         {action.error && <Failure error={action.error} />}
@@ -130,7 +135,13 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
             });
           }}
         >
-          <h2>О вас</h2>
+          <div className="settings-heading">
+            <div>
+              <span className="settings-kicker">Профиль</span>
+              <h2>Основные данные</h2>
+            </div>
+            <p>Имя и домашний регион видны в вашей истории путешествий.</p>
+          </div>
           <label>
             Имя
             <input
@@ -170,7 +181,13 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
           </div>
         </form>
         <section className="panel settings-panel">
-          <h2>Настройки</h2>
+          <div className="settings-heading">
+            <div>
+              <span className="settings-kicker">Персонализация</span>
+              <h2>Настройки</h2>
+            </div>
+            <p>Настройте внешний вид и то, чем делиться с другими.</p>
+          </div>
           {settings.isPending ? (
             <Loading />
           ) : settings.error ? (
@@ -237,7 +254,13 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
           )}
         </section>
         <section className="panel settings-panel">
-          <h2>Вход и безопасность</h2>
+          <div className="settings-heading">
+            <div>
+              <span className="settings-kicker">Доступ</span>
+              <h2>Вход и безопасность</h2>
+            </div>
+            <p>Способы входа, Telegram и активные устройства.</p>
+          </div>
           <div className="setting-row">
             <span>
               <strong>Электронная почта</strong>

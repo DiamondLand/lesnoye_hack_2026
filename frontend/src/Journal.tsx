@@ -28,7 +28,18 @@ export function VisitCard({
   onOpen?: (v: Visit) => void;
 }) {
   return (
-    <article className="visit-card panel">
+    <article
+      className={`visit-card panel ${onOpen ? 'is-openable' : ''}`}
+      tabIndex={onOpen ? 0 : undefined}
+      role={onOpen ? 'button' : undefined}
+      onClick={() => onOpen?.(visit)}
+      onKeyDown={(event) => {
+        if (onOpen && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          onOpen(visit);
+        }
+      }}
+    >
       {visit.photo_ids.length ? (
         <ProtectedImage
           className="visit-cover"
@@ -45,7 +56,10 @@ export function VisitCard({
         <time dateTime={visit.visited_on}>{date(visit.visited_on)}</time>
         <button
           className="title-button"
-          onClick={() => (onOpen ? onOpen(visit) : onEdit({ visit }))}
+          onClick={(event) => {
+            event.stopPropagation();
+            onOpen ? onOpen(visit) : onEdit({ visit });
+          }}
         >
           <h3>{visit.name}</h3>
         </button>
@@ -64,7 +78,10 @@ export function VisitCard({
           {onOpen && (
             <button
               className="text-button visit-open"
-              onClick={() => onOpen(visit)}
+              onClick={(event) => {
+                event.stopPropagation();
+                onOpen(visit);
+              }}
               aria-label={`Открыть запись ${visit.name}`}
             >
               Открыть
@@ -73,7 +90,10 @@ export function VisitCard({
           <button
             className="icon-button"
             aria-label={`Редактировать ${visit.name}`}
-            onClick={() => onEdit({ visit })}
+            onClick={(event) => {
+              event.stopPropagation();
+              onEdit({ visit });
+            }}
           >
             <Pencil size={16} />
           </button>
