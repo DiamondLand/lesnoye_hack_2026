@@ -10,12 +10,12 @@ import { Failure, Loading } from './ui';
 const WIDTH = 1200,
   HEIGHT = 630;
 export const mapColors = {
-  empty: '#375e66',
-  visited: '#719f68',
-  cities: '#addb82',
-  many: '#d4ed9b',
-  friend: '#7cbdd8',
-  common: '#c7a6eb',
+  empty: '#2f555d',
+  visited: '#62866d',
+  cities: '#b8945f',
+  many: '#e0bd79',
+  friend: '#73a6b0',
+  common: '#b59ac7',
 };
 /** D3 uses clockwise outer rings. Normalize GeoJSON independently of source winding. */
 function normalized(feature: Feature): Feature {
