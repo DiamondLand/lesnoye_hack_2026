@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 92" role="img"><g fill="#17392f"><path d="M16 12h52v10H28v18h34v10H28v30H16z"/><path d="M78 12h12v68H78z"/><path d="M106 12h12l35 45V12h12v68h-11l-36-46v46h-12z"/></g><text x="178" y="39" fill="#17392f" font-family="Arial,sans-serif" font-size="20" font-weight="700">ФИНАНСОВЫЙ</text><text x="178" y="64" fill="#17392f" font-family="Arial,sans-serif" font-size="20" font-weight="700">УНИВЕРСИТЕТ</text><path d="M178 73h164" stroke="#c59c5b" stroke-width="3"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 96" role="img" aria-labelledby="title">
+  <title>Финансовый университет</title>
+  <path fill="#10131c" d="M0 95h26c35-4 57-18 72-40 9-14 15-32 19-55h-8c-5 24-14 42-27 56C65 74 40 88 0 92z"/>
+  <path fill="#274d99" d="M38 95c26-10 45-25 57-45 8-13 13-29 16-50h-8c-4 22-11 38-22 51-12 15-27 27-43 35z"/>
+  <path fill="#fff" d="M0 95h35c27-8 49-22 64-43-13 14-29 25-48 32-16 6-33 9-51 9z"/>
+  <path fill="#d42e3a" d="M119 0h8l-2 96h-10z"/>
+  <path fill="#10131c" d="M127 0h5l-1 96h-7z"/>
+</svg>

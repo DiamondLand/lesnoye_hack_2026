@@ -68,8 +68,8 @@ export function Passport({ user, onAdd }: { user: User; onAdd: AddVisit }) {
               {user.display_name || 'Моя история путешествий'}
             </span>
             <div className="passport-partners" aria-label="При поддержке Финуниверситета и РСХБ">
-              <img src="/assets/finuniversity-logo.svg" alt="Финансовый университет" />
-              <img src="/assets/rshb-logo.svg" alt="Россельхозбанк" />
+              <img className="partner-fin" src="/assets/finuniversity-logo.svg" alt="Финансовый университет" />
+              <img className="partner-rshb" src="/assets/rshb-logo.svg" alt="Россельхозбанк" />
             </div>
             <span className="passport-cover-action">
               Открыть паспорт <ArrowRight size={17} />
