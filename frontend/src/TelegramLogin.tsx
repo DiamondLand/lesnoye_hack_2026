@@ -15,7 +15,7 @@ interface TelegramLoginResult {
 
 interface TelegramLoginApi {
   auth: (
-    options: { client_id: number; scope: string[]; lang?: string },
+    options: { client_id: number; scope: string[]; lang?: string; origin?: string },
     callback: (result: TelegramLoginResult) => void,
   ) => void;
 }
@@ -74,21 +74,35 @@ export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
     const clientId = Number(config?.client_id);
     const login = window.Telegram?.Login;
     if (!login || !Number.isSafeInteger(clientId) || clientId <= 0) return;
-    login.auth({ client_id: clientId, scope: ['openid', 'profile'], lang: 'ru' }, (result) => {
+    login.auth(
+      {
+        client_id: clientId,
+        scope: ['openid', 'profile'],
+        lang: 'ru',
+        origin: window.location.origin,
+      },
+      (result) => {
       if (result.id_token) onCredential({ id_token: result.id_token });
-    });
+      },
+    );
   };
 
-  if (!miniApp && !config?.client_id) return null;
+  const configured = Boolean(config?.client_id);
   return (
     <button
       type="button"
       className="telegram-login-button"
-      disabled={disabled || (!miniApp && !sdkReady)}
+      disabled={disabled || (!miniApp && (!configured || !sdkReady))}
       onClick={open}
     >
       <Send size={17} />
-      {miniApp ? 'Продолжить в Telegram' : sdkReady ? 'Войти через Telegram' : 'Загрузка Telegram…'}
+      {miniApp
+        ? 'Продолжить в Telegram'
+        : !configured
+          ? 'Войти через Telegram'
+          : sdkReady
+            ? 'Войти через Telegram'
+            : 'Загрузка Telegram…'}
     </button>
   );
 }

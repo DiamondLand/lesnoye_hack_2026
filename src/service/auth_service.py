@@ -309,7 +309,15 @@ class AuthService:
         telegram_id = await asyncio.to_thread(TelegramService.verify, schema)
         user = await UserORM.get_or_none(telegram_id=telegram_id, is_deleted=False)
         if not user:
-            raise HTTPException(404, "Зарегистрируйтесь или привяжите Telegram в профиле")
+            try:
+                user = await UserORM.create(
+                    email=f"telegram-{telegram_id}@telegram.invalid",
+                    telegram_id=telegram_id,
+                )
+            except IntegrityError:
+                user = await UserORM.get_or_none(telegram_id=telegram_id, is_deleted=False)
+                if not user:
+                    raise HTTPException(409, "Не удалось создать Telegram-профиль")
         return await _token_response(user, request)
 
     @staticmethod
