@@ -1000,8 +1000,18 @@ a.primary:hover {
   align-items: center;
   gap: 2px;
 }
+.map-route-glow {
+  stroke: var(--route-red);
+  opacity: 0.18;
+}
 .map-route-line {
   stroke: var(--route-red);
+  animation: route-flow 1.1s linear infinite;
+}
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: calc(-1 * var(--route-dash, 11px));
+  }
 }
 .progress-hero {
   display: flex;
@@ -2413,6 +2423,7 @@ summary {
   max-height: 720px;
   aspect-ratio: 1200/630;
   display: block;
+  overflow: hidden;
   touch-action: pan-y;
   color: var(--text);
 }
