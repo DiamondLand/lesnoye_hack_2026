@@ -195,7 +195,7 @@ class TravelTest(unittest.TestCase):
         response = self.client.get(API + "/analytics/export", headers=header)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.headers["content-type"].startswith("application/zip"))
-        self.assertIn("byl-analytics-start_latest.zip", response.headers["content-disposition"])
+        self.assertIn("punktir-analytics-start_latest.zip", response.headers["content-disposition"])
 
         archive = zipfile.ZipFile(io.BytesIO(response.content))
         names = set(archive.namelist())

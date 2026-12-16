@@ -133,7 +133,7 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
                 onClick={() =>
                   void action.run(async () => {
                     const blob = await api<Blob>(`/photos/${selected.id}`);
-                    download(blob, `byl-photo-${selected.id}.jpg`);
+                    download(blob, `punktir-photo-${selected.id}.jpg`);
                   })
                 }
               >

@@ -47,7 +47,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
     <main className="auth-page">
       <section className="auth-story">
         <a href="#/" className="brand">
-          БЫЛ<span>.</span>
+          Пунктир<span>·</span>
         </a>
         <div className="auth-story-copy">
           <span className="story-tag">
@@ -95,7 +95,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
           }}
         >
           <div className="small-brand">
-            БЫЛ<span>.</span>
+            Пунктир<span>·</span>
           </div>
           <h2>{title}</h2>
           <p className="muted">

@@ -168,7 +168,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
     setMenu(false);
     setSearch(false);
     window.scrollTo(0, 0);
-    document.title = `${nav?.title || 'Личный кабинет'} — БЫЛ.`;
+    document.title = `${nav?.title || 'Личный кабинет'} — Пунктир`;
   }, [location.pathname, nav?.title]);
   useEffect(() => {
     const preference = settings.data?.map_theme || 'dark';
@@ -215,7 +215,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
       )}
       <aside className={`sidebar ${menu ? 'is-open' : ''}`}>
         <Link className="brand" to="/">
-          БЫЛ<span>.</span>
+          Пунктир<span>·</span>
         </Link>
         <p className="tagline">Вся страна. Твоя история.</p>
         <nav aria-label="Основная навигация">
@@ -311,7 +311,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
             </div>
           </Suspense>
           <footer className="app-footer">
-            <span>БЫЛ. Ваша история путешествий.</span>
+            <span>Пунктир Ваша история путешествий.</span>
             <span>Сохраняйте впечатления, открывайте новое.</span>
           </footer>
         </main>
