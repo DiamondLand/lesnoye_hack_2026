@@ -1,8 +1,14 @@
 import { useState } from 'react';
 import { ArrowRight, MapPin, Eye, EyeOff } from 'lucide-react';
-import { send, setToken, queryClient } from './api';
+import { ApiError, send, setToken, queryClient, useApi } from './api';
 import type { Session } from './types';
 import { Failure, useAction } from './ui';
+import {
+  getTelegramMiniAppData,
+  TelegramLoginButton,
+  type TelegramConfig,
+  type TelegramCredential,
+} from './TelegramLogin';
 export function Auth({ onLogin }: { onLogin: () => void }) {
   const [mode, setMode] = useState<'login' | 'register' | 'password'>('login');
   const [email, setEmail] = useState('');
@@ -11,7 +17,10 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
   const [sent, setSent] = useState(false);
   const [show, setShow] = useState(false);
   const [sentAt, setSentAt] = useState(0);
+  const [telegramCredential, setTelegramCredential] = useState<TelegramCredential | null>(null);
   const { busy, error, run, setError } = useAction();
+  const telegramConfig = useApi<TelegramConfig>('/auth/telegram/config');
+  const miniAppData = getTelegramMiniAppData();
   const title =
     mode === 'login'
       ? 'С возвращением'
@@ -29,6 +38,22 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
     setToken(session.access_token);
     queryClient.clear();
     onLogin();
+  }
+  function continueWithTelegram(credential: TelegramCredential) {
+    void run(async () => {
+      try {
+        await login(await send<Session>('/auth/telegram', credential));
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          setTelegramCredential(credential);
+          setMode('register');
+          setSent(false);
+          setError(new Error('Telegram подтверждён. Укажите почту — мы создадим единый профиль.'));
+          return;
+        }
+        throw error;
+      }
+    });
   }
   return (
     <main className="auth-page">
@@ -70,7 +95,12 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                   mode === 'login'
                     ? { email, password }
                     : mode === 'register'
-                      ? { email, password, code }
+                      ? {
+                          email,
+                          password,
+                          code,
+                          ...(telegramCredential ? { telegram: telegramCredential } : {}),
+                        }
                       : { email, new_password: password, code },
                 ),
               );
@@ -159,6 +189,21 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                     : 'Сохранить пароль'}
             <ArrowRight size={18} />
           </button>
+          {(miniAppData || telegramConfig.data?.client_id) && (
+            <>
+              <div className="auth-divider"><span>или</span></div>
+              <TelegramLoginButton
+                config={telegramConfig.data}
+                disabled={busy}
+                onCredential={continueWithTelegram}
+              />
+              {telegramCredential && mode === 'register' && (
+                <small className="telegram-linked-hint">
+                  Telegram будет привязан к новому профилю после подтверждения почты.
+                </small>
+              )}
+            </>
+          )}
           {sent && (
             <button
               className="text-button"

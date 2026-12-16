@@ -26,6 +26,7 @@ import { Failure, Loading, NoticeContext, ProtectedImage } from './ui';
 import { PlaceSearch } from './PlaceSearch';
 import { VisitEditor } from './VisitEditor';
 import type { VisitSeed } from './VisitEditor';
+import { getTelegramMiniAppData } from './TelegramLogin';
 import './styles.css';
 const Dashboard = lazy(() => import('./Dashboard').then((m) => ({ default: m.Dashboard })));
 const Diary = lazy(() => import('./Journal').then((m) => ({ default: m.Diary })));
@@ -73,11 +74,6 @@ const navigation = [
     subtitle: 'Общие места и новые идеи для путешествий',
   },
 ];
-declare global {
-  interface Window {
-    Telegram?: { WebApp: { initData: string; ready: () => void; expand: () => void } };
-  }
-}
 function App() {
   const [authenticated, setAuthenticated] = useState(!!token());
   const [notice, setNotice] = useState('');
@@ -99,7 +95,7 @@ function App() {
   }, [notice]);
   useEffect(() => {
     if (token()) return;
-    const initData = new URLSearchParams(location.hash.split('#')[1] || '').get('tgWebAppData');
+    const initData = getTelegramMiniAppData();
     if (!initData) return;
     setTelegramBusy(true);
     api<Session>('/auth/telegram', {

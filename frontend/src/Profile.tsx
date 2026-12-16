@@ -4,6 +4,12 @@ import { api, date, refresh, send, setToken, useApi } from './api';
 import type { AuthSession, MapData, Session, Settings, User } from './types';
 import { download } from './Photos';
 import { Failure, Loading, Modal, ProtectedImage, useAction, useNotice } from './ui';
+import {
+  getTelegramMiniAppData,
+  TelegramLoginButton,
+  type TelegramConfig,
+  type TelegramCredential,
+} from './TelegramLogin';
 export function Profile({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [name, setName] = useState(user.display_name || '');
   const [bio, setBio] = useState(user.bio || '');
@@ -14,6 +20,7 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
   const regions = useApi<MapData>('/map');
   const settings = useApi<Settings>('/settings');
   const sessions = useApi<AuthSession[]>('/auth/sessions');
+  const telegramConfig = useApi<TelegramConfig>('/auth/telegram/config');
   return (
     <div className="profile-layout">
       <section className="panel profile-card">
@@ -247,6 +254,38 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
             <button className="text-button" onClick={() => setSecurity('password')}>
               Изменить
             </button>
+          </div>
+          <div className="telegram-connection">
+            <div className="setting-row">
+              <span>
+                <strong>Telegram</strong>
+                <small>
+                  {user.telegram_id
+                    ? `Подключён · ID ${user.telegram_id}`
+                    : 'Войдите через Telegram на любом устройстве и сохраните один профиль'}
+                </small>
+              </span>
+              {user.telegram_id ? (
+                <span className="connected-badge">Подключён</span>
+              ) : (
+                <TelegramLoginButton
+                  config={telegramConfig.data}
+                  disabled={action.busy}
+                  onCredential={(credential: TelegramCredential) =>
+                    void action.run(async () => {
+                      await send('/auth/telegram/link', credential);
+                      await refresh();
+                      notice('Telegram подключён к вашему профилю');
+                    })
+                  }
+                />
+              )}
+            </div>
+            {!user.telegram_id && getTelegramMiniAppData() && (
+              <p className="muted telegram-mini-hint">
+                Вы открыли приложение внутри Telegram — кнопка использует защищённые данные Mini App.
+              </p>
+            )}
           </div>
           <h3>Активные сеансы</h3>
           {sessions.isPending ? (

@@ -3013,6 +3013,67 @@ summary {
   }
 }
 
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  height: 1px;
+  flex: 1;
+  background: var(--border);
+}
+.telegram-login-button {
+  width: 100%;
+  min-height: 45px;
+  border: 1px solid rgba(75, 156, 214, 0.55);
+  border-radius: 9px;
+  background: linear-gradient(135deg, #218bd1, #1478b8);
+  color: white;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: filter 180ms ease, transform 180ms ease;
+}
+.telegram-login-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.telegram-login-button:disabled {
+  cursor: wait;
+  opacity: 0.62;
+}
+.telegram-linked-hint,
+.telegram-mini-hint {
+  display: block;
+  line-height: 1.5;
+}
+.telegram-connection {
+  margin: 18px 0 22px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.telegram-connection .setting-row {
+  border: 0;
+  padding: 0;
+}
+.connected-badge {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
 /* Premium editorial layer: restrained forest, brass, warm paper and deliberate space. */
 :root {
   --bg: #081719;

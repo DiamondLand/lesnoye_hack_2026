@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Request, Response, UploadFile, status
 
+from src.core import config
 from src.schema.auth_schema import (
     AuthSessionSchema,
     CodeRequestSchema,
@@ -21,6 +22,15 @@ from src.utils.confirmation import send_confirmation_code
 from src.utils.depends import CurrentUser
 
 router = APIRouter()
+
+
+@router.get("/telegram/config", summary="Публичная конфигурация входа через Telegram")
+async def telegram_config() -> dict[str, bool | str | None]:
+    """Return only values that are safe to expose to the browser."""
+    return {
+        "enabled": bool(config.TELEGRAM_BOT_TOKEN or config.TELEGRAM_CLIENT_ID),
+        "client_id": config.TELEGRAM_CLIENT_ID or None,
+    }
 
 
 @router.post("/code", summary="Получить код регистрации или смены пароля")
