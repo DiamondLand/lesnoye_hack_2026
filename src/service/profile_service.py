@@ -15,6 +15,8 @@ class ProfileService:
         values = schema.model_dump(exclude_unset=True)
         region = values.get("home_region_code")
         if region is not None:
+            region = catalog.normalize_region_code(region)
+            values["home_region_code"] = region
             place = catalog.places.get(region)
             if not place or place.kind != "region":
                 raise HTTPException(422, "Регион не найден")

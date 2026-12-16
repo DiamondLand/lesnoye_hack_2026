@@ -78,11 +78,16 @@ async def _ensure_unique_place(
         query = query.filter(trip_id=trip_id)
     if exclude_id is not None:
         query = query.exclude(id=exclude_id)
-    existing = None
-    if city_id:
+    # A landmark belongs to a city, but it is a separate diary/passport
+    # location. Do not reject the first landmark just because its city is
+    # already recorded. Cities themselves remain unique across all visits.
+    kind = values.get("kind")
+    if kind == "city" and city_id:
         existing = await query.filter(city_id=city_id).first()
     elif place_id:
         existing = await query.filter(place_id=place_id).first()
+    else:
+        existing = None
     if existing:
         if planned:
             label = values.get("name") or existing.name
@@ -90,9 +95,9 @@ async def _ensure_unique_place(
                 status_code=409,
                 detail=f"Место «{label}» уже есть в этом маршруте.",
             )
-        place = catalog.places.get(city_id) if city_id else None
+        place = catalog.places.get(place_id) if place_id else None
         label = place.name if place else existing.name
-        scope = "городе" if city_id else "месте"
+        scope = "городе" if kind == "city" else "локации"
         raise HTTPException(
             status_code=409,
             detail=f"Вы уже были в {scope} «{label}». Повторная отметка не нужна.",
