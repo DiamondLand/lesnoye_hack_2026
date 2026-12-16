@@ -274,7 +274,11 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
                   disabled={action.busy}
                   onCredential={(credential: TelegramCredential) =>
                     void action.run(async () => {
-                      await send('/auth/telegram/link', credential);
+                      const path =
+                        'oauth_code' in credential
+                          ? '/auth/telegram/oauth/link'
+                          : '/auth/telegram/link';
+                      await send(path, credential);
                       await refresh();
                       notice('Telegram подключён к вашему профилю');
                     })

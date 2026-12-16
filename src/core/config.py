@@ -97,6 +97,7 @@ if ANALYTICS_MIN_GROUP_SIZE < 1:
 
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CLIENT_ID = os.getenv("TELEGRAM_CLIENT_ID", "").strip()
+TELEGRAM_CLIENT_SECRET = os.getenv("TELEGRAM_CLIENT_SECRET", "").strip()
 if TELEGRAM_BOT_TOKEN:
     bot_id = TELEGRAM_BOT_TOKEN.partition(":")[0]
     if TELEGRAM_CLIENT_ID and TELEGRAM_CLIENT_ID != bot_id:

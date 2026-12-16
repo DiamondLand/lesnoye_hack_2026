@@ -1,14 +1,17 @@
+import base64
 import hashlib
 import hmac
 import json
 import time
+from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl
+from urllib.request import Request, urlopen
 
 import jwt
 from fastapi import HTTPException
 
 from src.core import config
-from src.schema.auth_schema import TelegramSchema
+from src.schema.auth_schema import TelegramOAuthSchema, TelegramSchema
 
 TELEGRAM_ISSUER = "https://oauth.telegram.org"
 TELEGRAM_KEYS = jwt.PyJWKClient(f"{TELEGRAM_ISSUER}/.well-known/jwks.json", timeout=5)
@@ -55,6 +58,44 @@ def _browser(id_token: str) -> int:
 
 
 class TelegramService:
+    @staticmethod
+    def exchange_code(schema: TelegramOAuthSchema) -> str:
+        if not config.TELEGRAM_CLIENT_ID or not config.TELEGRAM_CLIENT_SECRET:
+            raise HTTPException(503, "Не настроен Telegram OAuth Client Secret")
+        # Use a form encoder instead of interpolating user-controlled redirect URIs.
+        from urllib.parse import urlencode
+
+        body = urlencode(
+            {
+                "grant_type": "authorization_code",
+                "code": schema.code,
+                "redirect_uri": schema.redirect_uri,
+                "client_id": config.TELEGRAM_CLIENT_ID,
+            }
+        ).encode()
+        credentials = base64.b64encode(
+            f"{config.TELEGRAM_CLIENT_ID}:{config.TELEGRAM_CLIENT_SECRET}".encode()
+        ).decode()
+        request = Request(
+            f"{TELEGRAM_ISSUER}/token",
+            data=body,
+            headers={
+                "Authorization": f"Basic {credentials}",
+                "Content-Type": "application/x-www-form-urlencoded",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(request, timeout=10) as response:
+                result = json.loads(response.read())
+        except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+            raise HTTPException(401, "Telegram OAuth не подтвердил авторизацию") from exc
+        id_token = result.get("id_token")
+        if not isinstance(id_token, str) or not id_token:
+            raise HTTPException(401, "Telegram OAuth не вернул id_token")
+        return id_token
+
     @staticmethod
     def verify(schema: TelegramSchema) -> int:
         try:

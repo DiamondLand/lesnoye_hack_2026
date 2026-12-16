@@ -12,6 +12,7 @@ from src.schema.auth_schema import (
     PasswordSchema,
     RegisterSchema,
     SessionSchema,
+    TelegramOAuthSchema,
     TelegramSchema,
     UserSchema,
     UserUpdateSchema,
@@ -101,6 +102,16 @@ async def request_delete_code(user: CurrentUser) -> dict[str, str] | str:
 @router.post("/telegram", response_model=SessionSchema, summary="Войти через Telegram")
 async def telegram(schema: TelegramSchema, request: Request):
     return await AuthService.telegram(schema, request)
+
+
+@router.post("/telegram/oauth", response_model=SessionSchema, summary="Завершить Telegram OAuth вход")
+async def telegram_oauth(schema: TelegramOAuthSchema, request: Request):
+    return await AuthService.telegram_oauth(schema, request)
+
+
+@router.post("/telegram/oauth/link", response_model=UserSchema, summary="Привязать Telegram через OAuth")
+async def link_telegram_oauth(schema: TelegramOAuthSchema, user: CurrentUser):
+    return await AuthService.link_telegram_oauth(user, schema)
 
 
 @router.post("/telegram/link", response_model=UserSchema, summary="Привязать Telegram к профилю")
