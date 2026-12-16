@@ -46,6 +46,8 @@ class MailService:
             f"Код для {action} в {config.APP_TITLE}: {code}. Срок действия — 10 минут. Никому не сообщайте код.",
             cte="8bit",
         )
+        if config.MAIL_CODE_TO_CONSOLE:
+            print(f"[MAIL CODE] {email} ({purpose}): {code}", flush=True)
 
         if config.MODE == "DEV" and not config.SMTP_HOST:
             config.MAIL_OUTBOX.mkdir(mode=0o700, parents=True, exist_ok=True)
