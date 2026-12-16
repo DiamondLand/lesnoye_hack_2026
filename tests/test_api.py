@@ -345,6 +345,594 @@ class TravelTest(unittest.TestCase):
         photo = self.call("POST", "/photos", 201, files={"file": ("without.jpg", picture(False))})
         self.assertIsNone(photo["suggestion"])
 
+    def test_system_and_public_endpoints(self):
+        health = self.client.get("/health")
+        self.assertEqual(health.status_code, 200)
+        self.assertGreaterEqual(health.json()["uptime"], 0)
+        self.assertIn("X-execute-time", health.headers)
+
+        self.assertEqual(self.call("GET", "/ping"), {"message": "pong"})
+        self.call("GET", "/ping/ping", 404)
+
+        shapes = self.client.get(API + "/regions.geojson")
+        self.assertEqual(shapes.status_code, 200)
+        self.assertTrue(shapes.headers["content-type"].startswith("application/geo+json"))
+        self.assertEqual(shapes.headers["cache-control"], "public, max-age=86400")
+        self.assertTrue(shapes.json()["features"])
+
+        schema = self.client.get("/openapi.json").json()
+        expected = {
+            "/api/v1/auth/me",
+            "/api/v1/visits",
+            "/api/v1/trips",
+            "/api/v1/photos",
+            "/api/v1/map",
+            "/api/v1/places/nearby",
+        }
+        self.assertTrue(expected.issubset(schema["paths"]))
+
+        with patch("src.cli.UserORM.all", side_effect=RuntimeError("db down")):
+            failed = self.client.get("/health")
+        self.assertEqual(failed.status_code, 503)
+
+    def test_places_search_and_nearby(self):
+        regions = self.call("GET", "/places", params={"kind": "region", "limit": 1})
+        self.assertEqual(len(regions), 1)
+        self.assertEqual(regions[0]["kind"], "region")
+
+        cities = self.call(
+            "GET",
+            "/places",
+            params={"q": "суздаль", "kind": "city", "region": "RU-VLA", "limit": 1},
+        )
+        self.assertEqual(cities[0]["name"], "Суздаль")
+        self.assertEqual(cities[0]["region_code"], "RU-VLA")
+
+        # Поиск не учитывает регистр и разницу между «ё» и «е».
+        normalized = self.call("GET", "/places", params={"q": "ОРЕЛ", "kind": "city"})
+        self.assertTrue(normalized)
+        self.assertTrue(all("ор" in item["name"].lower() for item in normalized))
+
+        paged = self.call("GET", "/places", params={"q": "", "offset": 1, "limit": 2})
+        self.assertEqual(len(paged), 2)
+        self.call("GET", "/places", params={"kind": "unknown"}, expected=422)
+        self.call("GET", "/places", params={"limit": 0}, expected=422)
+        self.call("GET", "/places", params={"limit": 501}, expected=422)
+
+        nearby = self.call(
+            "GET", "/places/nearby", params={"latitude": 55.7539, "longitude": 37.6208}
+        )
+        self.assertEqual(nearby["region"]["place_id"], "RU-MOW")
+        self.assertEqual(nearby["city"]["name"], "Москва")
+        self.assertEqual(nearby["landmark"]["place_id"], "landmark:red-square")
+
+        empty = self.call("GET", "/places/nearby", params={"latitude": 0, "longitude": 0})
+        self.assertEqual(empty, {"region": None, "city": None, "landmark": None})
+        self.call("GET", "/places/nearby", params={"latitude": 91, "longitude": 0}, expected=422)
+        self.call("GET", "/places/nearby", params={"latitude": 55}, expected=422)
+
+    def test_visits_and_trips_crud_filters(self):
+        self.register("filters_user")
+        city = self.call("GET", "/places", params={"q": "Суздаль", "kind": "city"})[0]
+        kazan = self.call("GET", "/places", params={"q": "Казань", "kind": "city"})[0]
+        trip_a = self.call("POST", "/trips", 201, json={"title": "Поездка A"})
+        trip_b = self.call(
+            "POST", "/trips", 201, json={"title": "Поездка B", "description": "Описание"}
+        )
+        trips = self.call("GET", "/trips")
+        self.assertEqual([trip["id"] for trip in trips], [trip_b["id"], trip_a["id"]])
+        self.assertEqual(
+            [trip["id"] for trip in self.call("GET", "/trips", params={"limit": 1})],
+            [trip_b["id"]],
+        )
+        self.assertEqual(
+            [trip["id"] for trip in self.call("GET", "/trips", params={"offset": 1})],
+            [trip_a["id"]],
+        )
+
+        updated_trip = self.call(
+            "PATCH",
+            f"/trips/{trip_a['id']}",
+            json={"title": "Поездка A2", "description": "Новое описание"},
+        )
+        self.assertEqual(updated_trip["title"], "Поездка A2")
+        cleared = self.call("PATCH", f"/trips/{trip_a['id']}", json={"description": None})
+        self.assertIsNone(cleared["description"])
+        self.call("PATCH", f"/trips/{trip_a['id']}", json={"title": None}, expected=422)
+        self.call("PATCH", f"/trips/{trip_a['id']}", json={"title": "   "}, expected=422)
+        self.call("PATCH", "/trips/999999", json={"title": "Нет"}, expected=404)
+
+        base = {"location": {"place_id": city["place_id"]}, "visited_on": "2023-05-01"}
+        v1 = self.call(
+            "POST", "/visits", 201, json={**base, "position": 2, "trip_id": trip_a["id"]}
+        )
+        v2 = self.call(
+            "POST", "/visits", 201, json={**base, "position": 1, "trip_id": trip_a["id"]}
+        )
+        v3 = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={"location": {"place_id": kazan["place_id"]}, "visited_on": "2024-01-01"},
+        )
+        v4 = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": "landmark:red-square"},
+                "visited_on": "2022-12-31",
+                "trip_id": trip_b["id"],
+            },
+        )
+
+        ordered = self.call("GET", "/visits")
+        self.assertEqual([v["id"] for v in ordered], [v4["id"], v2["id"], v1["id"], v3["id"]])
+        self.assertEqual(
+            [v["id"] for v in self.call("GET", "/visits", params={"year": 2023})],
+            [v2["id"], v1["id"]],
+        )
+        self.assertEqual(
+            [v["id"] for v in self.call("GET", "/visits", params={"region": "RU-VLA"})],
+            [v2["id"], v1["id"]],
+        )
+        self.assertEqual(
+            [v["id"] for v in self.call("GET", "/visits", params={"trip_id": trip_a["id"]})],
+            [v2["id"], v1["id"]],
+        )
+        page = self.call("GET", "/visits", params={"offset": 1, "limit": 2})
+        self.assertEqual([v["id"] for v in page], [v2["id"], v1["id"]])
+        self.call("GET", "/visits", params={"year": 0}, expected=422)
+        self.call("GET", "/visits", params={"limit": 501}, expected=422)
+
+        route = self.call("GET", f"/trips/{trip_a['id']}")
+        self.assertEqual(route["title"], "Поездка A2")
+        self.assertEqual([v["id"] for v in route["visits"]], [v2["id"], v1["id"]])
+
+        changed = self.call(
+            "PATCH",
+            f"/visits/{v2['id']}",
+            json={
+                "memory": "Вкусные пряники",
+                "emotions": ["радость", "восторг"],
+                "rating": 5,
+                "position": 0,
+                "visited_on": "2023-06-01",
+                "trip_id": None,
+            },
+        )
+        self.assertEqual(changed["memory"], "Вкусные пряники")
+        self.assertEqual(changed["emotions"], ["радость", "восторг"])
+        self.assertEqual(changed["rating"], 5)
+        self.assertIsNone(changed["trip_id"])
+        self.assertEqual(self.call("GET", f"/trips/{trip_a['id']}")["visits"][0]["id"], v1["id"])
+        cleared_visit = self.call(
+            "PATCH", f"/visits/{v2['id']}", json={"memory": None, "rating": None}
+        )
+        self.assertIsNone(cleared_visit["memory"])
+        self.assertIsNone(cleared_visit["rating"])
+        self.assertEqual(self.call("GET", f"/visits/{v2['id']}")["rating"], None)
+        self.call("PATCH", "/visits/999999", json={}, expected=404)
+        self.call("GET", "/visits/999999", expected=404)
+
+        self.call(
+            "PATCH",
+            f"/visits/{v1['id']}",
+            json={"visited_on": "2999-01-01"},
+            expected=422,
+        )
+        self.call(
+            "PATCH",
+            f"/visits/{v1['id']}",
+            json={"location": {"place_id": city["place_id"], "point": {
+                "name": "Точка", "latitude": 55.75, "longitude": 37.62}}},
+            expected=422,
+        )
+        self.call(
+            "PATCH",
+            f"/visits/{v1['id']}",
+            json={"location": {"point": {
+                "name": "Чужая", "latitude": 55.75, "longitude": 37.62,
+                "city_id": city["city_id"]}}},
+            expected=422,
+        )
+        self.call(
+            "PATCH",
+            f"/visits/{v1['id']}",
+            json={"emotions": [f"эмоция {i}" for i in range(13)]},
+            expected=422,
+        )
+        self.call("PATCH", f"/visits/{v1['id']}", json={"unknown": 1}, expected=422)
+        self.call(
+            "PATCH",
+            f"/visits/{v1['id']}",
+            json={"location": {"point": {
+                "name": "Другая", "latitude": 55.75, "longitude": 37.62,
+                "region_code": "RU-TA"}}},
+            expected=422,
+        )
+
+        self.call("DELETE", f"/trips/{trip_b['id']}", 204)
+        self.assertIsNone(self.call("GET", f"/visits/{v4['id']}")["trip_id"])
+        self.call("GET", f"/trips/{trip_b['id']}", expected=404)
+        self.call("DELETE", f"/trips/{trip_b['id']}", expected=404)
+        self.call("DELETE", f"/visits/{v1['id']}", 204)
+        self.call("GET", f"/visits/{v1['id']}", expected=404)
+        self.call("DELETE", f"/visits/{v1['id']}", expected=404)
+        self.assertNotIn(v1["id"], [v["id"] for v in self.call("GET", "/visits")])
+
+    def test_auth_validation_conflicts_and_guards(self):
+        # Для несуществующего адреса код восстановления не создаётся и не отправляется.
+        self.mail.reset_mock()
+        response = self.call(
+            "POST", "/auth/code", json={"email": "nobody@example.org", "purpose": "password"}
+        )
+        self.assertIn("message", response)
+        self.mail.assert_not_called()
+        self.call(
+            "POST",
+            "/auth/register",
+            400,
+            json={"email": "nobody@example.org", "code": "123456", "password": "Test-pass-25"},
+        )
+
+        self.register("guard_user")
+        self.mail.reset_mock()
+        response = self.call(
+            "POST",
+            "/auth/code",
+            json={"email": "guard_user@example.org", "purpose": "register"},
+        )
+        self.assertIn("message", response)
+        self.mail.assert_not_called()
+        self.call(
+            "POST",
+            "/auth/code",
+            json={"email": "bad-email", "purpose": "register"},
+            expected=422,
+        )
+        self.call(
+            "POST",
+            "/auth/code",
+            json={"email": "guard_user@example.org", "purpose": "other"},
+            expected=422,
+        )
+        self.call(
+            "POST",
+            "/auth/login",
+            401,
+            json={"email": "guard_user@example.org", "password": "Wrong-pass-25"},
+        )
+        self.call(
+            "POST",
+            "/auth/login",
+            401,
+            json={"email": "missing@example.org", "password": "Test-pass-25"},
+        )
+        invalid_login = self.client.post(
+            API + "/auth/login",
+            json={"email": "guard_user@example.org", "password": "qwerty1"},
+        )
+        self.assertEqual(invalid_login.status_code, 422)
+        self.assertNotIn("qwerty1", invalid_login.text)
+        invalid_register = self.client.post(
+            API + "/auth/register",
+            json={"email": "new@example.org", "code": "123456", "password": "qwerty1"},
+        )
+        self.assertEqual(invalid_register.status_code, 422)
+        self.assertNotIn("qwerty1", invalid_register.text)
+        self.call(
+            "POST",
+            "/auth/register",
+            422,
+            json={"email": "new@example.org", "code": "123456"},
+        )
+        self.call(
+            "POST",
+            "/auth/telegram",
+            422,
+            json={},
+        )
+        self.call(
+            "POST",
+            "/auth/telegram",
+            422,
+            json={"init_data": "a", "id_token": "b"},
+        )
+
+        first_email = "telegram_conflict_first@example.org"
+        first = self.call(
+            "POST",
+            "/auth/register",
+            201,
+            json={
+                "email": first_email,
+                "code": self.code(first_email),
+                "telegram": telegram_data(3003),
+            },
+        )
+        self.assertEqual(first["user"]["telegram_id"], 3003)
+        second_email = "telegram_conflict_second@example.org"
+        second_code = self.code(second_email)
+        self.call(
+            "POST",
+            "/auth/register",
+            409,
+            json={
+                "email": second_email,
+                "code": second_code,
+                "telegram": telegram_data(3003),
+            },
+        )
+        # Транзакция откатилась, поэтому код можно использовать с паролем.
+        second = self.call(
+            "POST",
+            "/auth/register",
+            201,
+            json={
+                "email": second_email,
+                "code": second_code,
+                "password": "Test-pass-25",
+            },
+        )
+        self.assertIsNone(second["user"]["telegram_id"])
+
+        with patch.object(config, "TELEGRAM_BOT_TOKEN", ""), patch.object(
+            config, "TELEGRAM_CLIENT_ID", ""
+        ):
+            self.call("POST", "/auth/telegram", 503, json=telegram_data(3003))
+            self.use(second)
+            self.call("POST", "/auth/telegram/link", 503, json=telegram_data(3003))
+
+        self.client.headers.pop("Authorization", None)
+        protected = (
+            ("GET", "/auth/me"),
+            ("POST", "/auth/logout"),
+            ("POST", "/visits"),
+            ("GET", "/visits"),
+            ("GET", "/visits/1"),
+            ("PATCH", "/visits/1"),
+            ("DELETE", "/visits/1"),
+            ("POST", "/trips"),
+            ("GET", "/trips"),
+            ("GET", "/trips/1"),
+            ("PATCH", "/trips/1"),
+            ("DELETE", "/trips/1"),
+            ("POST", "/photos"),
+            ("GET", "/photos"),
+            ("GET", "/photos/1"),
+            ("DELETE", "/photos/1"),
+            ("POST", "/photos/1/import"),
+            ("POST", "/auth/telegram/link"),
+            ("GET", "/map"),
+            ("GET", "/stats"),
+            ("GET", "/passport"),
+            ("GET", "/achievements"),
+            ("GET", "/collections"),
+        )
+        for method, path in protected:
+            self.call(method, path, 401, json={} if method in {"POST", "PATCH"} else None)
+
+    def test_photo_listing_attachments_and_formats(self):
+        self.client.headers.pop("Authorization", None)
+        self.call("POST", "/photos", 401, files={"file": ("unauth.jpg", picture())})
+        self.register("photo_extra")
+        self.call("POST", "/photos", 422, files={"file": ("bad.png", b"not-an-image")})
+        png = BytesIO()
+        Image.new("RGB", (24, 16), (255, 0, 0)).save(png, format="PNG")
+        first = self.call(
+            "POST",
+            "/photos",
+            201,
+            files={"file": ("picture.png", png.getvalue(), "image/png")},
+        )
+        webp = BytesIO()
+        Image.new("RGB", (24, 16), (0, 255, 0)).save(webp, format="WEBP")
+        second = self.call(
+            "POST",
+            "/photos",
+            201,
+            files={"file": ("picture.webp", webp.getvalue(), "image/webp")},
+        )
+        self.assertIsNone(first["suggestion"])
+        self.assertIsNone(second["suggestion"])
+        for item in (first, second):
+            self.assertIsNone(item["visit_id"])
+            self.assertIsNone(item["taken_at"])
+
+        listed = self.call("GET", "/photos")
+        self.assertEqual([item["id"] for item in listed[:2]], [second["id"], first["id"]])
+        limited = self.call("GET", "/photos", params={"limit": 1, "offset": 1})
+        self.assertEqual(limited[0]["id"], first["id"])
+        drafts = self.call("GET", "/photos", params={"drafts": True})
+        self.assertIn(first["id"], [item["id"] for item in drafts])
+        self.call("GET", "/photos", params={"limit": 0}, expected=422)
+        self.call("GET", "/photos", params={"limit": 101}, expected=422)
+
+        content = self.client.get(API + f"/photos/{first['id']}")
+        self.assertEqual(content.status_code, 200)
+        self.assertEqual(content.headers["content-type"], "image/jpeg")
+        self.assertEqual(content.headers["cache-control"], "private, no-store")
+        self.assertEqual(Image.open(BytesIO(content.content)).format, "JPEG")
+
+        visit = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": "landmark:red-square"},
+                "visited_on": "2024-05-05",
+            },
+        )
+        visit_url = f"/visits/{visit['id']}"
+        attached = self.call(
+            "PATCH", visit_url, json={"photo_ids": [second["id"], first["id"]]}
+        )
+        self.assertEqual(attached["photo_ids"], [first["id"], second["id"]])
+        self.assertEqual(self.call("GET", "/photos", params={"drafts": True}), [])
+        self.call("PATCH", visit_url, json={"photo_ids": [second["id"], second["id"]]}, expected=422)
+        other_visit = self.call(
+            "POST",
+            "/visits",
+            409,
+            json={
+                "location": {"place_id": "landmark:red-square"},
+                "visited_on": "2024-05-06",
+                "photo_ids": [second["id"]],
+            },
+        )
+        self.assertNotIn("id", other_visit)
+
+        self.register("photo_extra_other")
+        other = self.call(
+            "POST", "/photos", 201, files={"file": ("other.jpg", picture(False))}
+        )
+        self.use({"access_token": self.call(
+            "POST",
+            "/auth/login",
+            json={"email": "photo_extra@example.org", "password": "Test-pass-25"},
+        )["access_token"]})
+        self.call("PATCH", visit_url, json={"photo_ids": [other["id"]]}, expected=404)
+        detached = self.call("PATCH", visit_url, json={"photo_ids": [second["id"]]})
+        self.assertEqual(detached["photo_ids"], [second["id"]])
+        drafts = self.call("GET", "/photos", params={"drafts": True})
+        self.assertEqual([item["id"] for item in drafts], [first["id"]])
+
+        trip = self.call("POST", "/trips", 201, json={"title": "Фототур"})
+        import_path = f"/photos/{other['id']}/import"
+        self.call(
+            "POST",
+            import_path,
+            404,
+            json={
+                "visited_on": "2024-07-01",
+                "location": {"place_id": "RU-TA"},
+                "trip_id": trip["id"],
+            },
+        )
+        self.use({"access_token": self.call(
+            "POST",
+            "/auth/login",
+            json={"email": "photo_extra_other@example.org", "password": "Test-pass-25"},
+        )["access_token"]})
+        other_trip = self.call("POST", "/trips", 201, json={"title": "Фототур"})
+        imported = self.call(
+            "POST",
+            import_path,
+            201,
+            json={
+                "visited_on": "2024-07-01",
+                "location": {"place_id": "RU-TA"},
+                "trip_id": other_trip["id"],
+                "position": 7,
+            },
+        )
+        self.assertEqual(imported["region_code"], "RU-TA")
+        self.assertEqual(imported["trip_id"], other_trip["id"])
+        self.assertEqual(imported["position"], 7)
+        self.assertEqual(imported["photo_ids"], [other["id"]])
+
+    def test_empty_progress_and_markers(self):
+        self.register("progress_empty")
+        total_regions = len(self.call("GET", "/regions.geojson")["features"])
+        stats = self.call("GET", "/stats")
+        self.assertEqual(
+            (stats["visits"], stats["cities"], stats["regions"]), (0, 0, 0)
+        )
+        self.assertEqual(stats["total_regions"], total_regions)
+        self.assertEqual(stats["country_percent"], 0.0)
+        self.assertEqual(stats["landmarks"], 0)
+        self.assertEqual(stats["custom_places"], 0)
+        self.assertEqual(stats["years"], [])
+        self.assertEqual(stats["level"], "Новичок")
+        self.assertEqual(stats["next_level_regions"], 1)
+        self.assertEqual(sum(d["total"] for d in stats["districts"]), total_regions)
+        self.assertTrue(all(d["visited"] == 0 for d in stats["districts"]))
+
+        empty_map = self.call("GET", "/map")
+        self.assertEqual(len(empty_map["regions"]), total_regions)
+        self.assertTrue(all(not r["visited"] for r in empty_map["regions"]))
+        self.assertTrue(all(r["color"] == "#D7DBE0" for r in empty_map["regions"]))
+        self.assertTrue(all(r["first_visit"] is None for r in empty_map["regions"]))
+        self.assertEqual(empty_map["timeline"], [])
+        self.assertEqual(self.call("GET", "/passport"), [])
+
+        achievements = self.call("GET", "/achievements")
+        self.assertEqual(
+            {item["key"] for item in achievements},
+            {"first", "cities", "regions", "landmarks", "districts", "collection", "country"},
+        )
+        self.assertTrue(all(not item["unlocked"] for item in achievements))
+        collections = self.call("GET", "/collections")
+        self.assertEqual(len(collections), 5)
+        self.assertTrue(all(c["visited"] == 0 and not c["completed"] for c in collections))
+        self.assertTrue(all(len(c["items"]) == c["total"] for c in collections))
+
+        custom = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {
+                    "point": {
+                        "name": "Моя смотровая",
+                        "latitude": 55.75,
+                        "longitude": 37.62,
+                        "kind": "landmark",
+                    }
+                },
+                "visited_on": "2025-03-08",
+            },
+        )
+        self.assertEqual(custom["kind"], "landmark")
+        self.assertEqual(custom["region_code"], "RU-MOW")
+        self.assertIsNone(custom["place_id"])
+        self.assertIsNone(custom["trip_id"])
+        landmark = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": "landmark:red-square"},
+                "visited_on": "2025-03-09",
+            },
+        )
+        self.assertEqual(landmark["city_id"], "city:7700000000000")
+        stats = self.call("GET", "/stats")
+        self.assertEqual(
+            (stats["visits"], stats["cities"], stats["regions"],
+             stats["landmarks"], stats["custom_places"]),
+            (2, 1, 1, 2, 0),
+        )
+        self.assertEqual(stats["level"], "Путешественник")
+        self.assertEqual(stats["country_percent"], round(100 / total_regions, 2))
+        self.assertEqual(
+            stats["years"],
+            [{"year": 2025, "visits": 2, "new_regions": 1}],
+        )
+        map_now = self.call("GET", "/map")
+        visited = {r["region_code"]: r for r in map_now["regions"] if r["visited"]}
+        self.assertEqual(set(visited), {"RU-MOW"})
+        self.assertEqual(visited["RU-MOW"]["color"], "#188569")
+        self.assertEqual(visited["RU-MOW"]["first_visit"], "2025-03-08")
+        self.assertEqual([v["id"] for v in map_now["timeline"]],
+                         [custom["id"], landmark["id"]])
+        self.assertEqual(len(self.call("GET", "/map", params={"until": "2025-03-08"})
+                             ["timeline"]), 1)
+        self.assertEqual(self.call("GET", "/map", params={"until": "2024-12-31"})
+                         ["timeline"], [])
+        self.call("GET", "/map", params={"until": "not-a-date"}, expected=422)
+        opened = {stamp["place"]["place_id"]: stamp["opened_on"]
+                  for stamp in self.call("GET", "/passport")}
+        self.assertEqual(opened["RU-MOW"], "2025-03-08")
+        self.assertEqual(opened["landmark:red-square"], "2025-03-09")
+        self.assertEqual(opened["city:7700000000000"], "2025-03-09")
+        history = next(c for c in self.call("GET", "/collections") if c["key"] == "history")
+        self.assertIn("landmark:red-square", history["visited_ids"])
+        self.assertTrue(
+            next(a for a in self.call("GET", "/achievements") if a["key"] == "first")["unlocked"]
+        )
+
 
 class MailTest(unittest.TestCase):
     def test_dev_outbox_and_production(self):
