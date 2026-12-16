@@ -255,7 +255,7 @@ export function RussiaMap({
                 strokeWidth={0.9 / zoom}
                 tabIndex={onRegion ? 0 : undefined}
                 role={onRegion ? 'button' : undefined}
-                aria-label={`${names.get(f.id) || f.id}${regions?.find((r) => r.region_code === f.id)?.visited ? ', посещён' : ''}`}
+                aria-label={names.get(f.id) || f.id}
                 onMouseEnter={() => setHover(names.get(f.id) || f.id)}
                 onMouseLeave={() => setHover('')}
                 onFocus={() => setHover(names.get(f.id) || f.id)}
