@@ -961,6 +961,11 @@ a.primary:hover {
   color: var(--muted);
   margin-top: 6px;
 }
+.route-add-row {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
 .route-list {
   display: flex;
   flex-direction: column;

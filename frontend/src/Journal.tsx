@@ -463,13 +463,15 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
             <Pencil size={16} />
             Изменить
           </button>
-          <button className="button primary" onClick={() => onAdd({ tripId: t.id })}>
-            <Plus size={16} />
-            Добавить локацию в маршрут
-          </button>
         </div>
       </div>
       <TravelMap route={visits} onAdd={(place) => onAdd({ place, tripId: t.id })} />
+      <div className="route-add-row">
+        <button className="button primary" onClick={() => onAdd({ tripId: t.id })}>
+          <Plus size={16} />
+          Добавить локацию в маршрут
+        </button>
+      </div>
       <div className="section-heading">
         <div>
           <h2>Маршрут путешествия</h2>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useId } from 'react';
+import { useMemo, useRef, useState, useId } from 'react';
 import type { CSSProperties } from 'react';
 import { geoConicConformal } from 'd3-geo';
 import { LocateFixed, MapPin, Minus, Plus, X } from 'lucide-react';
@@ -37,68 +37,296 @@ export interface MapMarker extends Place {
 }
 type Point = [number, number];
 
-/** Плавно перестраиваем линию маршрута при изменении порядка остановок. */
-function useAnimatedPoints(target: Point[], duration = 520): Point[] {
-  const [points, setPoints] = useState<Point[]>(target);
-  const current = useRef<Point[]>(target);
-  const frame = useRef<number | null>(null);
-  useEffect(() => {
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    const from = current.current;
-    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const unchanged =
-      from.length === target.length &&
-      target.every(([x, y], index) => x === from[index][0] && y === from[index][1]);
-    if (!target.length || from.length !== target.length || unchanged || reduceMotion) {
-      current.current = target;
-      setPoints(target);
-      return;
-    }
-    const start = performance.now();
-    const tick = (now: number) => {
-      const progress = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - progress, 3);
-      const next = target.map(([x, y], index) => {
-        const [previousX, previousY] = from[index];
-        return [previousX + (x - previousX) * eased, previousY + (y - previousY) * eased] as Point;
-      });
-      current.current = next;
-      setPoints(next);
-      if (progress < 1) frame.current = requestAnimationFrame(tick);
-    };
-    frame.current = requestAnimationFrame(tick);
-    return () => {
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-    };
-  }, [target, duration]);
-  return points;
+/** Сетка для поиска пути по территории России: 1 клетка ≈ 3 px карты. */
+const ROUTE_CELL = 3;
+/** Штраф за клетку вне России: путь ищется по России, а через другие страны идёт только при необходимости. */
+const OUTSIDE_PENALTY = 18;
+
+interface RouteMask {
+  cols: number;
+  rows: number;
+  inside: Uint8Array;
 }
 
-/** Слегка извилистая кривая через остановки; за границы страны её обрезает SVG clipPath. */
-function curvedRoutePath(points: Point[]): string {
-  if (points.length < 2) return '';
-  const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value));
-  const parts = [`M ${points[0][0].toFixed(3)},${points[0][1].toFixed(3)}`];
-  for (let index = 0; index < points.length - 1; index += 1) {
-    const [x1, y1] = points[index];
-    const [x2, y2] = points[index + 1];
+class NumericHeap {
+  private ids: number[] = [];
+  private scores: number[] = [];
+  get size() {
+    return this.ids.length;
+  }
+  push(id: number, score: number) {
+    let index = this.ids.length;
+    this.ids.push(id);
+    this.scores.push(score);
+    while (index > 0) {
+      const parent = (index - 1) >> 1;
+      if (this.scores[parent] <= score) break;
+      this.ids[index] = this.ids[parent];
+      this.scores[index] = this.scores[parent];
+      index = parent;
+    }
+    this.ids[index] = id;
+    this.scores[index] = score;
+  }
+  pop(): number {
+    const top = this.ids[0];
+    const lastId = this.ids.pop()!;
+    const lastScore = this.scores.pop()!;
+    if (this.ids.length) {
+      let index = 0;
+      const size = this.ids.length;
+      while (true) {
+        const left = index * 2 + 1;
+        const right = left + 1;
+        let smallest = index;
+        let smallestScore = lastScore;
+        if (left < size && this.scores[left] < smallestScore) {
+          smallest = left;
+          smallestScore = this.scores[left];
+        }
+        if (right < size && this.scores[right] < smallestScore) {
+          smallest = right;
+          smallestScore = this.scores[right];
+        }
+        if (smallest === index) break;
+        this.ids[index] = this.ids[smallest];
+        this.scores[index] = this.scores[smallest];
+        index = smallest;
+      }
+      this.ids[index] = lastId;
+      this.scores[index] = lastScore;
+    }
+    return top;
+  }
+}
+
+/** Растеризуем контуры регионов России в бинарную маску для поиска пути. */
+function buildRouteMask(features: { id: string; d: string }[]): RouteMask | null {
+  if (typeof document === 'undefined') return null;
+  const cols = Math.ceil(WIDTH / ROUTE_CELL);
+  const rows = Math.ceil(HEIGHT / ROUTE_CELL);
+  const canvas = document.createElement('canvas');
+  canvas.width = cols;
+  canvas.height = rows;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  if (!context) return null;
+  context.scale(cols / WIDTH, rows / HEIGHT);
+  context.fillStyle = '#fff';
+  for (const feature of features) {
+    if (!feature.d) continue;
+    context.fill(new Path2D(feature.d));
+  }
+  const pixels = context.getImageData(0, 0, cols, rows).data;
+  const inside = new Uint8Array(cols * rows);
+  for (let index = 0; index < inside.length; index += 1) {
+    inside[index] = pixels[index * 4 + 3] > 24 ? 1 : 0;
+  }
+  return { cols, rows, inside };
+}
+
+function pointToCell(point: Point, mask: RouteMask): number {
+  const col = Math.max(0, Math.min(mask.cols - 1, Math.floor((point[0] / WIDTH) * mask.cols)));
+  const row = Math.max(0, Math.min(mask.rows - 1, Math.floor((point[1] / HEIGHT) * mask.rows)));
+  return row * mask.cols + col;
+}
+
+function cellToPoint(index: number, mask: RouteMask): Point {
+  const col = index % mask.cols;
+  const row = Math.floor(index / mask.cols);
+  return [((col + 0.5) / mask.cols) * WIDTH, ((row + 0.5) / mask.rows) * HEIGHT];
+}
+
+function nearestInsideCell(mask: RouteMask, index: number, radius = 12): number | null {
+  if (mask.inside[index]) return index;
+  const col = index % mask.cols;
+  const row = Math.floor(index / mask.cols);
+  for (let step = 1; step <= radius; step += 1) {
+    for (let dy = -step; dy <= step; dy += 1) {
+      for (let dx = -step; dx <= step; dx += 1) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== step) continue;
+        const nextCol = col + dx;
+        const nextRow = row + dy;
+        if (nextCol < 0 || nextCol >= mask.cols || nextRow < 0 || nextRow >= mask.rows) continue;
+        const next = nextRow * mask.cols + nextCol;
+        if (mask.inside[next]) return next;
+      }
+    }
+  }
+  return null;
+}
+
+function segmentInside(mask: RouteMask, start: Point, end: Point): boolean {
+  const distance = Math.hypot(end[0] - start[0], end[1] - start[1]);
+  const steps = Math.max(1, Math.ceil(distance / (ROUTE_CELL / 2)));
+  for (let index = 0; index <= steps; index += 1) {
+    const t = index / steps;
+    const point: Point = [start[0] + (end[0] - start[0]) * t, start[1] + (end[1] - start[1]) * t];
+    if (!mask.inside[pointToCell(point, mask)]) return false;
+  }
+  return true;
+}
+
+const DIRECTIONS: [number, number, number][] = [
+  [1, 0, 1],
+  [-1, 0, 1],
+  [0, 1, 1],
+  [0, -1, 1],
+  [1, 1, Math.SQRT2],
+  [1, -1, Math.SQRT2],
+  [-1, 1, Math.SQRT2],
+  [-1, -1, Math.SQRT2],
+];
+
+function findGridPath(
+  mask: RouteMask,
+  startIndex: number,
+  endIndex: number,
+  allowOutside: boolean,
+): number[] | null {
+  const total = mask.cols * mask.rows;
+  const distance = new Float32Array(total).fill(Infinity);
+  const previous = new Int32Array(total).fill(-1);
+  const closed = new Uint8Array(total);
+  const endCol = endIndex % mask.cols;
+  const endRow = Math.floor(endIndex / mask.cols);
+  const heuristic = (index: number) => {
+    const col = index % mask.cols;
+    const row = Math.floor(index / mask.cols);
+    return Math.hypot(col - endCol, row - endRow);
+  };
+  const heap = new NumericHeap();
+  distance[startIndex] = 0;
+  heap.push(startIndex, heuristic(startIndex));
+  while (heap.size) {
+    const current = heap.pop();
+    if (closed[current]) continue;
+    closed[current] = 1;
+    if (current === endIndex) {
+      const path: number[] = [];
+      for (let node = current; node !== -1; node = previous[node]) path.push(node);
+      return path.reverse();
+    }
+    const col = current % mask.cols;
+    const row = Math.floor(current / mask.cols);
+    for (const [dx, dy, base] of DIRECTIONS) {
+      const nextCol = col + dx;
+      const nextRow = row + dy;
+      if (nextCol < 0 || nextCol >= mask.cols || nextRow < 0 || nextRow >= mask.rows) continue;
+      const next = nextRow * mask.cols + nextCol;
+      if (closed[next]) continue;
+      if (!allowOutside && !mask.inside[next]) continue;
+      if (
+        !allowOutside &&
+        dx !== 0 &&
+        dy !== 0 &&
+        (!mask.inside[row * mask.cols + nextCol] || !mask.inside[nextRow * mask.cols + col])
+      ) {
+        continue;
+      }
+      const cost = base * (allowOutside && !mask.inside[next] ? OUTSIDE_PENALTY : 1);
+      const nextDistance = distance[current] + cost;
+      if (nextDistance < distance[next]) {
+        distance[next] = nextDistance;
+        previous[next] = current;
+        heap.push(next, nextDistance + heuristic(next));
+      }
+    }
+  }
+  return null;
+}
+
+function simplifyRoute(points: Point[], tolerance: number): Point[] {
+  if (points.length <= 2) return points.slice();
+  const toleranceSq = tolerance * tolerance;
+  const keep = new Uint8Array(points.length);
+  keep[0] = 1;
+  keep[points.length - 1] = 1;
+  const stack: [number, number][] = [[0, points.length - 1]];
+  while (stack.length) {
+    const [start, end] = stack.pop()!;
+    const [x1, y1] = points[start];
+    const [x2, y2] = points[end];
     const dx = x2 - x1;
     const dy = y2 - y1;
-    const length = Math.hypot(dx, dy);
-    if (length < 0.001) {
-      parts.push(`L ${x2.toFixed(3)},${y2.toFixed(3)}`);
-      continue;
+    const lengthSq = dx * dx + dy * dy;
+    let farthest = -1;
+    let farthestDistance = toleranceSq;
+    for (let index = start + 1; index < end; index += 1) {
+      const [x, y] = points[index];
+      let t = lengthSq ? ((x - x1) * dx + (y - y1) * dy) / lengthSq : 0;
+      t = Math.max(0, Math.min(1, t));
+      const distanceSq = (x - (x1 + dx * t)) ** 2 + (y - (y1 + dy * t)) ** 2;
+      if (distanceSq > farthestDistance) {
+        farthestDistance = distanceSq;
+        farthest = index;
+      }
     }
-    const normalX = -dy / length;
-    const normalY = dx / length;
-    const bend = Math.min(30, length * 0.14) * (index % 2 === 0 ? 1 : -1);
-    const control1X = clamp(x1 + dx * 0.33 + normalX * bend, WIDTH);
-    const control1Y = clamp(y1 + dy * 0.33 + normalY * bend, HEIGHT);
-    const control2X = clamp(x1 + dx * 0.67 + normalX * bend, WIDTH);
-    const control2Y = clamp(y1 + dy * 0.67 + normalY * bend, HEIGHT);
+    if (farthest !== -1) {
+      keep[farthest] = 1;
+      stack.push([start, farthest], [farthest, end]);
+    }
+  }
+  return points.filter((_, index) => keep[index]);
+}
+
+/** Сглаживаем ломаную линию маршрута, сохраняя все опорные точки. */
+function smoothRoutePath(points: Point[]): string {
+  if (points.length < 2) return '';
+  const fix = (value: number) => value.toFixed(2);
+  if (points.length === 2) {
+    return `M ${fix(points[0][0])},${fix(points[0][1])} L ${fix(points[1][0])},${fix(points[1][1])}`;
+  }
+  const parts = [`M ${fix(points[0][0])},${fix(points[0][1])}`];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const previous = points[Math.max(0, index - 1)];
+    const current = points[index];
+    const next = points[index + 1];
+    const after = points[Math.min(points.length - 1, index + 2)];
+    const tension = 0.16;
+    const control1: Point = [
+      current[0] + (next[0] - previous[0]) * tension,
+      current[1] + (next[1] - previous[1]) * tension,
+    ];
+    const control2: Point = [
+      next[0] - (after[0] - current[0]) * tension,
+      next[1] - (after[1] - current[1]) * tension,
+    ];
     parts.push(
-      `C ${control1X.toFixed(3)},${control1Y.toFixed(3)} ${control2X.toFixed(3)},${control2Y.toFixed(3)} ${x2.toFixed(3)},${y2.toFixed(3)}`,
+      `C ${fix(control1[0])},${fix(control1[1])} ${fix(control2[0])},${fix(control2[1])} ${fix(next[0])},${fix(next[1])}`,
     );
+  }
+  return parts.join(' ');
+}
+
+function routeLeg(start: Point, end: Point, mask: RouteMask | null): Point[] {
+  if (Math.hypot(end[0] - start[0], end[1] - start[1]) < 0.5) return [start];
+  if (!mask) return [start, end];
+  if (segmentInside(mask, start, end)) return [start, end];
+  const startCell = pointToCell(start, mask);
+  const endCell = pointToCell(end, mask);
+  const startInside = nearestInsideCell(mask, startCell);
+  const endInside = nearestInsideCell(mask, endCell);
+  let cells: number[] | null = null;
+  if (startInside !== null && endInside !== null) {
+    cells = findGridPath(mask, startInside, endInside, false);
+  }
+  if (!cells) {
+    cells = findGridPath(mask, startInside ?? startCell, endInside ?? endCell, true);
+  }
+  if (!cells || cells.length < 2) return [start, end];
+  const points = cells.map((cell) => cellToPoint(cell, mask));
+  points[0] = start;
+  points[points.length - 1] = end;
+  return simplifyRoute(points, ROUTE_CELL * 0.7);
+}
+
+/** Маршрут от точки до точки: внутри России, а через другие страны — только если по России не добраться. */
+function buildRoutePath(points: Point[], mask: RouteMask | null): string {
+  if (points.length < 2) return '';
+  const parts: string[] = [];
+  for (let index = 0; index < points.length - 1; index += 1) {
+    const leg = routeLeg(points[index], points[index + 1], mask);
+    if (leg.length > 1) parts.push(smoothRoutePath(leg));
   }
   return parts.join(' ');
 }
@@ -126,7 +354,6 @@ export function RussiaMap({
   const [active, setActive] = useState<MapMarker | null>(null);
   const gridId = useId();
   const clipId = useId();
-  const routeClipId = useId();
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(
     null,
   );
@@ -141,20 +368,23 @@ export function RussiaMap({
       .translate(source.translate);
     return { projection, features: geo.data.regions };
   }, [geo.data]);
+  const routeMask = useMemo(
+    () => (generated ? buildRouteMask(generated.features) : null),
+    [generated],
+  );
   const names = useMemo(() => new Map(regions?.map((r) => [r.region_code, r.name])), [regions]);
-  const routePoints = useMemo(() => {
-    if (!route || !generated) return [];
-    return markers
+  const routePath = useMemo(() => {
+    if (!route || !generated) return null;
+    const points = markers
       .map((p) => generated.projection([p.longitude, p.latitude]))
       .filter((point): point is Point => point !== null);
-  }, [generated, markers, route]);
-  const animatedRoute = useAnimatedPoints(routePoints);
+    return buildRoutePath(points, routeMask) || null;
+  }, [generated, markers, route, routeMask]);
   if (geo.isPending) return <Loading />;
   if (geo.error) return <Failure error={geo.error} retry={() => void geo.refetch()} />;
   const unique = [
     ...new Map(markers.map((p) => [p.place_id || `${p.latitude},${p.longitude}`, p])).values(),
   ];
-  const routePath = route && animatedRoute.length > 1 ? curvedRoutePath(animatedRoute) : null;
   function changeZoom(next: number) {
     setZoom(Math.min(6, Math.max(1, next)));
     if (next <= 1) setPan({ x: 0, y: 0 });
@@ -235,11 +465,6 @@ export function RussiaMap({
           <clipPath id={clipId}>
             <rect width={WIDTH} height={HEIGHT} />
           </clipPath>
-          <clipPath id={routeClipId}>
-            {generated?.features.map((f) => (
-              <path key={f.id} d={f.d} />
-            ))}
-          </clipPath>
         </defs>
         <rect width={WIDTH} height={HEIGHT} fill={`url(#${gridId})`} />
         <g clipPath={`url(#${clipId})`}>
@@ -274,7 +499,7 @@ export function RussiaMap({
               </path>
             ))}
             {routePath && (
-              <g clipPath={`url(#${routeClipId})`}>
+              <>
                 <path
                   className="map-route-glow"
                   d={routePath}
@@ -295,7 +520,7 @@ export function RussiaMap({
                   pointerEvents="none"
                   style={{ '--route-dash': `${11 / zoom}px` } as CSSProperties}
                 />
-              </g>
+              </>
             )}
             {unique.map((p) => {
               const xy = generated!.projection([p.longitude, p.latitude]);
@@ -413,7 +638,10 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
     markers.map((p) => p.city_id || (p.kind === 'city' ? p.place_id : null)).filter(Boolean),
   );
   const visitedLandmarks = new Set(
-    markers.filter((p) => p.kind === 'landmark').map((p) => p.place_id).filter(Boolean),
+    markers
+      .filter((p) => p.kind === 'landmark')
+      .map((p) => p.place_id)
+      .filter(Boolean),
   );
   return (
     <section className="panel map-panel">
@@ -452,7 +680,13 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
       </div>
       <RussiaMap
         regions={data.data.regions}
-        markers={routePlanning ? markers : mode === 'landmarks' ? markers.filter((p) => p.kind === 'landmark') : []}
+        markers={
+          routePlanning
+            ? markers
+            : mode === 'landmarks'
+              ? markers.filter((p) => p.kind === 'landmark')
+              : []
+        }
         colors={colors}
         onRegion={setSelected}
         onPlace={onAdd}
@@ -462,13 +696,25 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
         <div className="map-legend">
           {routePlanning ? (
             <>
-              <span><i style={{ background: mapColors.empty }} />Вне маршрута</span>
-              <span><i className="map-legend-scale" />Больше городов в маршруте → насыщеннее</span>
+              <span>
+                <i style={{ background: mapColors.empty }} />
+                Вне маршрута
+              </span>
+              <span>
+                <i className="map-legend-scale" />
+                Больше городов в маршруте → насыщеннее
+              </span>
             </>
           ) : (
             <>
-              <span><i style={{ background: mapColors.empty }} />Нет посещённых городов</span>
-              <span><i className="map-legend-scale" />Больше городов → насыщеннее</span>
+              <span>
+                <i style={{ background: mapColors.empty }} />
+                Нет посещённых городов
+              </span>
+              <span>
+                <i className="map-legend-scale" />
+                Больше городов → насыщеннее
+              </span>
             </>
           )}
         </div>
@@ -479,9 +725,7 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
           <div className="panel-heading">
             <div>
               <h3>{region.name}</h3>
-              <small>
-                {region.district}
-              </small>
+              <small>{region.district}</small>
             </div>
             <button
               className="icon-button"
@@ -516,8 +760,12 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
                       {p.name}
                       <span>
                         {routePlanning
-                          ? visitedCities.has(p.place_id) ? 'В маршруте' : 'Добавить в маршрут'
-                          : visitedCities.has(p.place_id) ? 'В дневнике' : 'Добавить'}
+                          ? visitedCities.has(p.place_id)
+                            ? 'В маршруте'
+                            : 'Добавить в маршрут'
+                          : visitedCities.has(p.place_id)
+                            ? 'В дневнике'
+                            : 'Добавить'}
                       </span>
                     </button>
                   ))}
@@ -536,8 +784,12 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
                       {p.name}
                       <span>
                         {routePlanning
-                          ? visitedLandmarks.has(p.place_id) ? 'В маршруте' : 'Добавить в маршрут'
-                          : visitedLandmarks.has(p.place_id) ? 'В дневнике' : 'Добавить'}
+                          ? visitedLandmarks.has(p.place_id)
+                            ? 'В маршруте'
+                            : 'Добавить в маршрут'
+                          : visitedLandmarks.has(p.place_id)
+                            ? 'В дневнике'
+                            : 'Добавить'}
                       </span>
                     </button>
                   ))}
@@ -545,11 +797,12 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
               </div>
             </div>
           )}
-          {!cities.isPending && !landmarks.isPending && !cities.data?.length && !landmarks.data?.length && (
-            <p className="muted">
-              В этом регионе ещё нет локаций в каталоге.
-            </p>
-          )}
+          {!cities.isPending &&
+            !landmarks.isPending &&
+            !cities.data?.length &&
+            !landmarks.data?.length && (
+              <p className="muted">В этом регионе ещё нет локаций в каталоге.</p>
+            )}
         </div>
       )}
     </section>
