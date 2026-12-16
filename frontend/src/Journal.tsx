@@ -1,6 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowUp,
+  ArrowUpRight,
+  GripVertical,
+  MapPin,
+  Pencil,
+  Plus,
+  Star,
+  Trash2,
+} from 'lucide-react';
 import { api, date, refresh, send, useAll, useApi } from './api';
 import type { Route, Trip, Visit } from './types';
 import type { VisitSeed } from './VisitEditor';
@@ -388,12 +399,36 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
   const trip = useApi<Route>(`/trips/${id}`);
   const [edit, setEdit] = useState(false);
   const [selected, setSelected] = useState<Visit | null>(null);
+  const [ordered, setOrdered] = useState<Visit[] | null>(null);
+  const [dragId, setDragId] = useState<number | null>(null);
+  const [overId, setOverId] = useState<number | null>(null);
   const action = useAction();
+  const routeAction = useAction();
   const navigate = useNavigate();
   const notice = useNotice();
+  useEffect(() => {
+    if (trip.data) setOrdered(trip.data.visits);
+  }, [trip.data]);
   if (trip.isPending) return <Loading />;
   if (trip.error) return <Failure error={trip.error} retry={() => void trip.refetch()} />;
   const t = trip.data;
+  const visits = ordered ?? t.visits;
+  const moveVisit = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= visits.length) return;
+    const next = [...visits];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    setOrdered(next);
+    void routeAction.run(async () => {
+      try {
+        await send(`/trips/${t.id}/order`, { visit_ids: next.map((v) => v.id) }, 'PUT');
+        void refresh();
+      } catch (error) {
+        setOrdered(visits);
+        throw error;
+      }
+    });
+  };
   return (
     <>
       <Link className="back-link" to="/trips">
@@ -416,18 +451,98 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
           </button>
         </div>
       </div>
-      <TravelMap route={t.visits} onAdd={(place) => onAdd({ place, tripId: t.id })} />
+      <TravelMap route={visits} onAdd={(place) => onAdd({ place, tripId: t.id })} />
       <div className="section-heading">
-        <h2>Маршрут путешествия</h2>
-        <span className="muted">{t.visits.length} мест</span>
+        <div>
+          <h2>Маршрут путешествия</h2>
+          <p>Перетащите блоки или используйте стрелки, чтобы изменить порядок мест</p>
+        </div>
+        <span className="muted">{visits.length} мест</span>
       </div>
-      {t.visits.length ? (
+      {routeAction.error && <Failure error={routeAction.error} />}
+      {visits.length ? (
         <div className="route-list">
-          {t.visits.map((v, i) => (
-            <div className="route-stop" key={v.id}>
+          {visits.map((v, i) => (
+            <article
+              className={`route-item panel ${dragId === v.id ? 'dragging' : ''} ${overId === v.id && dragId !== v.id ? 'drag-over' : ''}`}
+              key={v.id}
+              draggable={!routeAction.busy}
+              onDragStart={(e) => {
+                setDragId(v.id);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(v.id));
+              }}
+              onDragEnd={() => {
+                setDragId(null);
+                setOverId(null);
+              }}
+              onDragOver={(e) => {
+                if (dragId === null) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                if (overId !== v.id) setOverId(v.id);
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const source = dragId ?? Number(e.dataTransfer.getData('text/plain'));
+                setDragId(null);
+                setOverId(null);
+                moveVisit(
+                  visits.findIndex((item) => item.id === source),
+                  i,
+                );
+              }}
+            >
+              <span className="route-drag" title="Перетащите, чтобы изменить порядок">
+                <GripVertical size={18} />
+              </span>
               <span className="route-number">{i + 1}</span>
-              <VisitCard visit={v} onEdit={onAdd} onOpen={setSelected} />
-            </div>
+              {v.photo_ids.length ? (
+                <ProtectedImage
+                  className="route-thumb"
+                  path={`/photos/${v.photo_ids[0]}`}
+                  alt={v.name}
+                />
+              ) : (
+                <div className="route-thumb no-photo">
+                  <MapPin size={22} />
+                </div>
+              )}
+              <div className="route-info">
+                <time dateTime={v.visited_on}>{date(v.visited_on)}</time>
+                <button className="title-button" onClick={() => setSelected(v)}>
+                  <h3>{v.name}</h3>
+                </button>
+                <p className="line-clamp">{v.memory || v.emotions.join(' · ') || 'Без заметки'}</p>
+              </div>
+              <div className="route-actions">
+                <button
+                  className="icon-button"
+                  aria-label={`Поднять ${v.name}`}
+                  title="Поднять выше"
+                  disabled={i === 0 || routeAction.busy}
+                  onClick={() => moveVisit(i, i - 1)}
+                >
+                  <ArrowUp size={17} />
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label={`Опустить ${v.name}`}
+                  title="Опустить ниже"
+                  disabled={i === visits.length - 1 || routeAction.busy}
+                  onClick={() => moveVisit(i, i + 1)}
+                >
+                  <ArrowDown size={17} />
+                </button>
+                <button
+                  className="icon-button"
+                  aria-label={`Редактировать ${v.name}`}
+                  onClick={() => onAdd({ visit: v })}
+                >
+                  <Pencil size={16} />
+                </button>
+              </div>
+            </article>
           ))}
         </div>
       ) : (

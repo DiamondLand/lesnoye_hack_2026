@@ -215,11 +215,13 @@ export function RussiaMap({
           ))}
           {routePath && (
             <path
+              className="map-route-line"
               d={routePath}
               fill="none"
-              stroke="#e9d49e"
               strokeWidth={2 / zoom}
               strokeDasharray={`${6 / zoom} ${5 / zoom}`}
+              strokeLinecap="round"
+              strokeLinejoin="round"
               pointerEvents="none"
             />
           )}

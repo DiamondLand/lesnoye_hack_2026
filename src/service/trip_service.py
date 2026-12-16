@@ -1,3 +1,4 @@
+from fastapi import HTTPException
 from tortoise.transactions import in_transaction
 
 from src.database.travel_models import TripORM, VisitORM
@@ -34,7 +35,26 @@ class TripService:
     async def route(user_id: int, trip_id: int) -> dict:
         trip = await TripService.get(user_id, trip_id)
         visits = await VisitService.list_all(user_id, trip_id=trip_id)
+        visits.sort(key=lambda item: (item["position"], item["visited_on"], item["id"]))
         return {**TripSchema.model_validate(trip).model_dump(), "visits": visits}
+
+    @staticmethod
+    async def reorder(user_id: int, trip_id: int, visit_ids: list[int]) -> None:
+        if len(set(visit_ids)) != len(visit_ids):
+            raise HTTPException(422, "Места не должны повторяться")
+        async with in_transaction():
+            await TripService.get(user_id, trip_id, lock=True)
+            existing = set(
+                await VisitORM.filter(
+                    user_id=user_id, trip_id=trip_id, is_deleted=False
+                ).values_list("id", flat=True)
+            )
+            if set(visit_ids) != existing:
+                raise HTTPException(422, "Укажите все места поездки в новом порядке")
+            for index, visit_id in enumerate(visit_ids):
+                await VisitORM.filter(
+                    id=visit_id, user_id=user_id, trip_id=trip_id, is_deleted=False
+                ).update(position=index)
 
     @staticmethod
     async def update(user_id: int, trip_id: int, schema: TripUpdateSchema) -> TripORM:

@@ -119,6 +119,10 @@ class TripCreateSchema(TripUpdateSchema):
     title: Title
 
 
+class TripReorderSchema(InputSchema):
+    visit_ids: list[Annotated[int, Field(ge=1)]] = Field(min_length=1, max_length=500)
+
+
 class TripSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

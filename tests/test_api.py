@@ -606,7 +606,9 @@ class TravelTest(unittest.TestCase):
         self.assertEqual(stats["years"][0], {"year": 2022, "visits": 1, "new_regions": 1})
         self.assertEqual(len(self.call("GET", "/visits?year=2025")), 2)
         self.assertEqual(len(self.call("GET", "/map?until=2024-12-31")["timeline"]), 1)
-        self.assertEqual(self.call("GET", f"/trips/{trip['id']}")["visits"][0]["id"], first["id"])
+        self.assertEqual(
+            self.call("GET", f"/trips/{trip['id']}")["visits"][0]["id"], repeated["id"]
+        )
         self.assertEqual(self.call("GET", "/passport")[0]["opened_on"], "2022-01-01")
         self.assertTrue(self.call("GET", "/achievements")[0]["unlocked"])
         collections = self.call("GET", "/collections")
@@ -839,6 +841,77 @@ class TravelTest(unittest.TestCase):
         self.call("GET", f"/visits/{v1['id']}", expected=404)
         self.call("DELETE", f"/visits/{v1['id']}", expected=404)
         self.assertNotIn(v1["id"], [v["id"] for v in self.call("GET", "/visits")])
+
+    def test_trip_route_order(self):
+        self.register("route_order_user")
+        trip = self.call("POST", "/trips", 201, json={"title": "План поездки"})
+        trip_id = trip["id"]
+        kazan = self.call("GET", "/places", params={"q": "Казань", "kind": "city"})[0]
+        suzdal = self.call("GET", "/places", params={"q": "Суздаль", "kind": "city"})[0]
+        base = {"location": {"place_id": kazan["place_id"]}, "trip_id": trip_id}
+        first = self.call("POST", "/visits", 201, json={**base, "visited_on": "2024-01-01"})
+        second = self.call("POST", "/visits", 201, json={**base, "visited_on": "2022-01-01"})
+        third = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                **base,
+                "location": {"place_id": suzdal["place_id"]},
+                "visited_on": "2023-01-01",
+            },
+        )
+        self.assertEqual([first["position"], second["position"], third["position"]], [0, 1, 2])
+        route = self.call("GET", f"/trips/{trip_id}")
+        self.assertEqual(
+            [v["id"] for v in route["visits"]],
+            [first["id"], second["id"], third["id"]],
+        )
+
+        ids = [third["id"], first["id"], second["id"]]
+        self.call("PUT", f"/trips/{trip_id}/order", 204, json={"visit_ids": ids})
+        route = self.call("GET", f"/trips/{trip_id}")
+        self.assertEqual([v["id"] for v in route["visits"]], ids)
+        self.assertEqual([v["position"] for v in route["visits"]], [0, 1, 2])
+
+        # Обычное редактирование записи не меняет место в маршруте.
+        self.call("PATCH", f"/visits/{first['id']}", json={"memory": "Не переставлять"})
+        self.assertEqual(
+            [v["id"] for v in self.call("GET", f"/trips/{trip_id}")["visits"]], ids
+        )
+
+        fourth = self.call("POST", "/visits", 201, json={**base, "visited_on": "2021-01-01"})
+        self.assertEqual(fourth["position"], 3)
+        self.assertEqual(
+            [v["id"] for v in self.call("GET", f"/trips/{trip_id}")["visits"]],
+            [*ids, fourth["id"]],
+        )
+
+        # Перенос записи в поездку из дневника добавляет её в конец маршрута.
+        separate = self.call(
+            "POST",
+            "/visits",
+            201,
+            json={"location": {"place_id": kazan["place_id"]}, "visited_on": "2020-01-01"},
+        )
+        moved = self.call("PATCH", f"/visits/{separate['id']}", json={"trip_id": trip_id})
+        self.assertEqual(moved["position"], 4)
+        self.assertEqual(
+            self.call("GET", f"/trips/{trip_id}")["visits"][-1]["id"], separate["id"]
+        )
+
+        self.call("PUT", f"/trips/{trip_id}/order", 422, json={"visit_ids": ids})
+        self.call(
+            "PUT",
+            f"/trips/{trip_id}/order",
+            422,
+            json={"visit_ids": [ids[0], ids[0], ids[1], ids[2], fourth["id"], separate["id"]]},
+        )
+        self.call("PUT", f"/trips/{trip_id}/order", 422, json={"visit_ids": []})
+        self.call("PUT", "/trips/999999/order", 404, json={"visit_ids": ids})
+
+        self.register("route_order_other")
+        self.call("PUT", f"/trips/{trip_id}/order", 404, json={"visit_ids": ids})
 
     def test_auth_validation_conflicts_and_guards(self):
         # Для несуществующего адреса код восстановления не создаётся и не отправляется.
