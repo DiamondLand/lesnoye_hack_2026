@@ -230,7 +230,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
           <div className="sidebar-art">
             <Compass size={28} />
             <p>
-              Больше мест.
+              Больше локаций.
               <br />
               Больше историй.
             </p>
@@ -262,7 +262,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
               aria-expanded={search}
             >
               <Search size={18} />
-              <span>Найти место</span>
+              <span>Найти локацию</span>
             </button>
             <button className="button primary header-add" onClick={() => onAdd()}>
               <Plus size={17} />

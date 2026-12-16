@@ -140,14 +140,14 @@ export function Collections({ onAdd }: { onAdd: AddVisit }) {
             <div className="collection-copy">
               <h3>{c.name}</h3>
               <div className="progress-label">
-                <span>Открыто мест</span>
+                <span>Открыто локаций</span>
                 <strong>
                   {c.visited} / {c.total}
                 </strong>
               </div>
               <Progress value={c.visited} total={c.total} />
               <details>
-                <summary>Посмотреть места</summary>
+                <summary>Посмотреть локации</summary>
                 <ul className="collection-places">
                   {c.items.map((p) => (
                     <li key={p.place_id}>

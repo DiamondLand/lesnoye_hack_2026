@@ -10,10 +10,12 @@ import { Failure, Loading } from './ui';
 const WIDTH = 1200,
   HEIGHT = 630;
 export const mapColors = {
-  empty: '#2f555d',
+  empty: '#294e50',
+  green: '#62b878',
+  greenStrong: '#9bda91',
   visited: '#62866d',
-  cities: '#b8945f',
-  many: '#e0bd79',
+  cities: '#62b878',
+  many: '#9bda91',
   friend: '#73a6b0',
   common: '#b59ac7',
 };
@@ -335,7 +337,7 @@ export function RussiaMap({
         <div className="map-place-popup">
           <button
             className="icon-button"
-            aria-label="Закрыть место"
+            aria-label="Закрыть локацию"
             onClick={() => setActive(null)}
           >
             <X size={15} />
@@ -367,16 +369,21 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
   const [selected, setSelected] = useState<string | null>(null);
   const routePlanning = route !== undefined;
   const data = useApi<MapData>(`/map${until ? `?until=${until}` : ''}`);
-  const places = useQuery({
-    queryKey: ['region-places', selected],
+  const cities = useQuery({
+    queryKey: ['region-cities', selected],
     queryFn: ({ signal }) => all<Place>(`/places?region=${selected}&kind=city`, 500, signal),
+    enabled: !!selected,
+  });
+  const landmarks = useQuery({
+    queryKey: ['region-landmarks', selected],
+    queryFn: ({ signal }) => all<Place>(`/places?region=${selected}&kind=landmark`, 500, signal),
     enabled: !!selected,
   });
   const colors = useMemo(() => {
     const result: Record<string, string> = {};
     if (!data.data) return result;
     const source = route || data.data.timeline;
-    const opened = new Set(source.map((p) => p.region_code));
+    const cityCounts = new Map<string, number>();
     for (const region of data.data.regions) {
       const cities = new Set(
         source
@@ -384,14 +391,17 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
           .map((p) => p.city_id || (p.kind === 'city' ? p.place_id : null))
           .filter(Boolean),
       );
-      result[region.region_code] =
-        cities.size >= 3
-          ? mapColors.many
-          : cities.size
-            ? mapColors.cities
-            : opened.has(region.region_code)
-              ? mapColors.visited
-              : mapColors.empty;
+      cityCounts.set(region.region_code, cities.size);
+    }
+    const max = Math.max(1, ...cityCounts.values());
+    for (const region of data.data.regions) {
+      const count = cityCounts.get(region.region_code) || 0;
+      if (!count) {
+        result[region.region_code] = mapColors.empty;
+        continue;
+      }
+      const alpha = 0.25 + 0.75 * (count / max);
+      result[region.region_code] = `rgba(98, 184, 120, ${alpha.toFixed(2)})`;
     }
     return result;
   }, [data.data, route]);
@@ -401,6 +411,9 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
   const region = data.data.regions.find((r) => r.region_code === selected);
   const visitedCities = new Set(
     markers.map((p) => p.city_id || (p.kind === 'city' ? p.place_id : null)).filter(Boolean),
+  );
+  const visitedLandmarks = new Set(
+    markers.filter((p) => p.kind === 'landmark').map((p) => p.place_id).filter(Boolean),
   );
   return (
     <section className="panel map-panel">
@@ -412,8 +425,11 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
           >
             Регионы
           </button>
-          <button className={mode === 'cities' ? 'selected' : ''} onClick={() => setMode('cities')}>
-            {routePlanning ? 'Места маршрута' : 'Посещённые места'}
+          <button
+            className={mode === (routePlanning ? 'cities' : 'landmarks') ? 'selected' : ''}
+            onClick={() => setMode(routePlanning ? 'cities' : 'landmarks')}
+          >
+            {routePlanning ? 'Локации маршрута' : 'Локации'}
           </button>
         </div>
         {!routePlanning && (
@@ -436,7 +452,7 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
       </div>
       <RussiaMap
         regions={data.data.regions}
-        markers={mode === 'cities' || routePlanning ? markers : []}
+        markers={routePlanning ? markers : mode === 'landmarks' ? markers.filter((p) => p.kind === 'landmark') : []}
         colors={colors}
         onRegion={setSelected}
         onPlace={onAdd}
@@ -444,22 +460,17 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
       />
       <div className="map-footer">
         <div className="map-legend">
-          <span>
-            <i style={{ background: mapColors.empty }} />
-            {routePlanning ? 'Вне маршрута' : 'Не посещены'}
-          </span>
-          <span>
-            <i style={{ background: mapColors.visited }} />
-            {routePlanning ? 'На маршруте' : 'Регион открыт'}
-          </span>
-          <span>
-            <i style={{ background: mapColors.cities }} />
-            {routePlanning ? '1–2 места' : '1–2 города'}
-          </span>
-          <span>
-            <i style={{ background: mapColors.many }} />
-            {routePlanning ? '3+ места' : '3+ города'}
-          </span>
+          {routePlanning ? (
+            <>
+              <span><i style={{ background: mapColors.empty }} />Вне маршрута</span>
+              <span><i style={{ background: mapColors.cities }} />На маршруте</span>
+            </>
+          ) : (
+            <>
+              <span><i style={{ background: mapColors.empty }} />Нет посещённых городов</span>
+              <span><i className="map-legend-scale" />Больше городов → насыщеннее</span>
+            </>
+          )}
         </div>
         <MapAttribution />
       </div>
@@ -470,9 +481,6 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
               <h3>{region.name}</h3>
               <small>
                 {region.district}
-                {!routePlanning && region.first_visit
-                  ? ` · Первое посещение ${date(region.first_visit)}`
-                  : ''}
               </small>
             </div>
             <button
@@ -483,38 +491,63 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
               <X />
             </button>
           </div>
-          {places.isPending ? (
+          {cities.isPending || landmarks.isPending ? (
             <Loading />
-          ) : places.error ? (
-            <Failure error={places.error} retry={() => void places.refetch()} />
+          ) : cities.error || landmarks.error ? (
+            <Failure
+              error={cities.error || landmarks.error}
+              retry={() => {
+                void cities.refetch();
+                void landmarks.refetch();
+              }}
+            />
           ) : (
-            <div className="region-cities">
-              {places.data?.map((p) => (
-                <button
-                  key={p.place_id}
-                  className={`region-city ${visitedCities.has(p.place_id) ? 'is-visited' : ''}`}
-                  onClick={() => onAdd(p)}
-                >
-                  <MapPin size={16} />
-                  {p.name}
-                  <span>
-                    {routePlanning
-                      ? visitedCities.has(p.place_id)
-                        ? 'В маршруте'
-                        : 'Добавить в маршрут'
-                      : visitedCities.has(p.place_id)
-                        ? 'Посещён'
-                        : 'Я здесь был'}
-                  </span>
-                </button>
-              ))}
+            <div className="region-location-groups">
+              <div>
+                <h4>Города</h4>
+                <div className="region-cities">
+                  {cities.data?.map((p) => (
+                    <button
+                      key={p.place_id}
+                      className={`region-city ${visitedCities.has(p.place_id) ? 'is-visited' : ''}`}
+                      onClick={() => onAdd(p)}
+                    >
+                      <MapPin size={16} />
+                      {p.name}
+                      <span>
+                        {routePlanning
+                          ? visitedCities.has(p.place_id) ? 'В маршруте' : 'Добавить в маршрут'
+                          : visitedCities.has(p.place_id) ? 'В дневнике' : 'Добавить'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <h4>Локации</h4>
+                <div className="region-cities">
+                  {landmarks.data?.map((p) => (
+                    <button
+                      key={p.place_id}
+                      className={`region-city ${visitedLandmarks.has(p.place_id) ? 'is-visited' : ''}`}
+                      onClick={() => onAdd(p)}
+                    >
+                      <MapPin size={16} />
+                      {p.name}
+                      <span>
+                        {routePlanning
+                          ? visitedLandmarks.has(p.place_id) ? 'В маршруте' : 'Добавить в маршрут'
+                          : visitedLandmarks.has(p.place_id) ? 'В дневнике' : 'Добавить'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
-          {!places.isPending && !places.data?.length && (
+          {!cities.isPending && !landmarks.isPending && !cities.data?.length && !landmarks.data?.length && (
             <p className="muted">
-              {routePlanning
-                ? 'В каталоге пока нет городов этого региона. Добавьте свою точку в маршрут.'
-                : 'В каталоге пока нет городов этого региона. Добавьте свою точку через «Я здесь был».'}
+              В этом регионе ещё нет локаций в каталоге.
             </p>
           )}
         </div>

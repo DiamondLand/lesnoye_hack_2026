@@ -59,8 +59,8 @@ export function VisitEditor({
       title={
         planning
           ? v
-            ? 'Изменить место маршрута'
-            : 'Добавить место в маршрут'
+            ? 'Изменить локацию маршрута'
+            : 'Добавить локацию в маршрут'
           : v
             ? 'Редактировать воспоминание'
             : 'Я здесь был'
@@ -74,7 +74,7 @@ export function VisitEditor({
         onSubmit={(e) => {
           e.preventDefault();
           void run(async () => {
-            if (!custom && !place) throw new Error('Выберите место из результатов поиска.');
+            if (!custom && !place) throw new Error('Выберите локацию из результатов поиска.');
             const location = custom
               ? {
                   point: {
@@ -102,7 +102,7 @@ export function VisitEditor({
               );
               void refresh();
               onClose();
-              notice(v ? 'Место маршрута обновлено' : 'Место добавлено в маршрут');
+              notice(v ? 'Локация маршрута обновлена' : 'Локация добавлена в маршрут');
               return;
             }
             const emotionList = emotions
@@ -141,8 +141,8 @@ export function VisitEditor({
       >
         <p className="muted">
           {planning
-            ? 'Выберите место, которое хотите посетить в этом путешествии. Отметка о посещении не создаётся.'
-            : 'Место, день и немного того, что хочется запомнить.'}
+            ? 'Выберите локацию, которую хотите посетить в этом путешествии. Отметка о посещении не создаётся.'
+            : 'Локация, день и немного того, что хочется запомнить.'}
         </p>
         <div className="segmented">
           <button
@@ -157,13 +157,13 @@ export function VisitEditor({
             className={custom ? 'selected' : ''}
             onClick={() => setCustom(true)}
           >
-            Своя точка
+            Своя локация
           </button>
         </div>
         {custom ? (
           <>
             <label>
-              Название места
+              Название локации
               <input
                 required
                 maxLength={200}
@@ -382,7 +382,7 @@ export function VisitEditor({
               ? 'Сохраняем…'
               : planning
                 ? v
-                  ? 'Сохранить место'
+                  ? 'Сохранить локацию'
                   : 'Добавить в маршрут'
                 : v
                   ? 'Сохранить изменения'

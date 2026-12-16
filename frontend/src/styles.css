@@ -628,6 +628,11 @@ a.primary:hover {
 .map-legend i.visited {
   background: #99cd72;
 }
+.map-legend i.map-legend-scale {
+  width: 52px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(98, 184, 120, 0.25), rgba(98, 184, 120, 1));
+}
 .achievement-preview {
   padding: 22px 20px;
   display: flex;
@@ -709,6 +714,26 @@ a.primary:hover {
 .place-search {
   position: relative;
   min-width: 0;
+}
+.place-search-scope {
+  display: flex;
+  gap: 5px;
+  margin: 0 0 8px;
+}
+.place-search-scope button {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 11px;
+}
+.place-search-scope button:hover,
+.place-search-scope button.selected {
+  color: var(--accent-text);
+  border-color: var(--accent);
+  background: var(--accent);
 }
 .search-input {
   position: relative;
@@ -857,6 +882,10 @@ a.primary:hover {
   gap: 5px;
   color: var(--accent);
   font-size: 10px;
+}
+.visit-meta .visit-open {
+  margin-left: auto;
+  font-size: 11px;
 }
 .districts {
   padding: 24px;
@@ -2591,6 +2620,20 @@ summary {
   max-height: 330px;
   overflow: auto;
   padding: 3px;
+}
+.region-location-groups {
+  display: grid;
+  gap: 20px;
+  margin-top: 20px;
+}
+.region-location-groups h4 {
+  margin: 0 0 10px;
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.region-location-groups .region-cities {
+  margin-top: 0;
 }
 .region-city {
   display: flex;

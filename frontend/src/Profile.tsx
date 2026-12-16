@@ -418,7 +418,7 @@ function SecurityModal({
             } else if (kind === 'email') {
               await send('/auth/email/change', { new_email: email, password: current, code });
             } else {
-              if (!confirmed) throw new Error('Подтвердите удаление данных.');
+              if (!confirmed) throw new Error('Поставьте отметку, если готовы удалить данные.');
               await send('/auth/me', { code }, 'DELETE');
               onLogout();
               return;
@@ -519,7 +519,7 @@ function SecurityModal({
               ? 'Получить код'
               : kind === 'delete'
                 ? 'Удалить аккаунт навсегда'
-                : 'Подтвердить изменение'}
+                : 'Применить изменение'}
         </button>
         {sent && (
           <button

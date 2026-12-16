@@ -82,7 +82,7 @@ export function Passport({ user, onAdd }: { user: User; onAdd: AddVisit }) {
                 {[
                   ['city', 'Города'],
                   ['region', 'Регионы'],
-                  ['landmark', 'Места'],
+                  ['landmark', 'Локации'],
                 ].map(([value, name]) => (
                   <button
                     key={value}

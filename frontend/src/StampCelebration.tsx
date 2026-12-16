@@ -40,7 +40,7 @@ export function StampCelebration({ visit, onClose }: { visit: Visit; onClose: ()
           <p className="passport-celebration-note">
             {stamp.opened_on < visit.visited_on
               ? 'Ещё одно воспоминание. Штамп хранит дату первого посещения.'
-              : 'Ещё одно место стало частью вашей истории.'}
+              : 'Ещё одна локация стала частью вашей истории.'}
           </p>
         )}
         <div className="passport-celebration-actions">

@@ -101,7 +101,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
             <p>
               Ваша следующая история
               <br />
-              начинается с нового места.
+              начинается с новой локации.
             </p>
             <button className="button primary" onClick={() => onAdd()}>
               <Plus size={17} />Я здесь был
@@ -111,8 +111,8 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
       </div>
       <section className="quick-search panel">
         <div>
-          <h2>У каждого места — своя история</h2>
-          <p>Найдите город или место и добавьте его на карту.</p>
+          <h2>У каждой локации — своя история</h2>
+          <p>Найдите город или локацию и добавьте её на карту.</p>
         </div>
         <PlaceSearch label="Поиск по России" onSelect={(place) => onAdd({ place })} />
       </section>
@@ -144,7 +144,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
           title="На вашей карте пока нет отметок"
           action={
             <button className="button primary" onClick={() => onAdd()}>
-              Добавить первое место
+              Добавить первую локацию
             </button>
           }
         >

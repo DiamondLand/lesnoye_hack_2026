@@ -1,17 +1,21 @@
 import { useEffect, useId, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { MapPin, Search } from 'lucide-react';
+import { Landmark, MapPin, Search } from 'lucide-react';
 import { api } from './api';
 import type { Place } from './types';
-export const kindName = {
+
+export const kindName: Record<Place['kind'], string> = {
   region: 'Регион',
   city: 'Город',
-  landmark: 'Место',
-  custom: 'Своя точка',
+  landmark: 'Локация',
+  custom: 'Локация',
 };
+
+type SearchScope = 'all' | 'city' | 'landmark';
+
 export function PlaceSearch({
   onSelect,
-  label = 'Найти место',
+  label = 'Найти локацию',
   initial = '',
   onInputChange,
 }: {
@@ -22,6 +26,7 @@ export function PlaceSearch({
 }) {
   const [text, setText] = useState(initial);
   const [q, setQ] = useState('');
+  const [scope, setScope] = useState<SearchScope>('all');
   const [open, setOpen] = useState(false);
   const id = useId();
   useEffect(() => {
@@ -29,9 +34,11 @@ export function PlaceSearch({
     return () => clearTimeout(t);
   }, [text]);
   const result = useQuery({
-    queryKey: ['places', q],
-    queryFn: ({ signal }) =>
-      api<Place[]>(`/places?q=${encodeURIComponent(q)}&limit=12`, { signal }),
+    queryKey: ['places', q, scope],
+    queryFn: ({ signal }) => {
+      const kind = scope === 'all' ? '' : `&kind=${scope}`;
+      return api<Place[]>(`/places?q=${encodeURIComponent(q)}${kind}&limit=12`, { signal });
+    },
     enabled: q.length >= 2,
   });
   return (
@@ -42,13 +49,32 @@ export function PlaceSearch({
       }}
     >
       <label htmlFor={id}>{label}</label>
+      <div className="place-search-scope" aria-label="Тип локации">
+        {([
+          ['all', 'Все'],
+          ['city', 'Города'],
+          ['landmark', 'Локации'],
+        ] as const).map(([value, name]) => (
+          <button
+            type="button"
+            key={value}
+            className={scope === value ? 'selected' : ''}
+            onClick={() => {
+              setScope(value);
+              setOpen(true);
+            }}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
       <div className="search-input">
         <Search size={18} />
         <input
           id={id}
           type="search"
           value={text}
-          placeholder="Город, регион или достопримечательность"
+          placeholder="Город, регион или локация"
           maxLength={200}
           autoComplete="off"
           onFocus={() => setOpen(true)}
@@ -65,7 +91,7 @@ export function PlaceSearch({
       {open && q.length >= 2 && (
         <div className="search-results" aria-live="polite">
           {result.isFetching ? (
-            <p>Ищем места…</p>
+            <p>Ищем локации…</p>
           ) : result.error ? (
             <p role="alert">{result.error.message}</p>
           ) : result.data?.length ? (
@@ -79,7 +105,7 @@ export function PlaceSearch({
                   setOpen(false);
                 }}
               >
-                <MapPin size={18} />
+                {p.kind === 'landmark' ? <Landmark size={18} /> : <MapPin size={18} />}
                 <span>
                   <strong>{p.name}</strong>
                   <small>
@@ -89,7 +115,7 @@ export function PlaceSearch({
               </button>
             ))
           ) : (
-            <p>Место не найдено. Можно добавить свою точку.</p>
+            <p>Локация не найдена. Попробуйте другое название.</p>
           )}
         </div>
       )}

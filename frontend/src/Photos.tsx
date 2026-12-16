@@ -75,7 +75,7 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
             />
             <span>
               <Camera size={15} />
-              {p.visit_id ? 'В дневнике' : 'Добавить место'}
+              {p.visit_id ? 'В дневнике' : 'Добавить локацию'}
             </span>
           </button>
         ))}
@@ -83,10 +83,10 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
       {!filtered.length && (
         <Empty
           title={
-            drafts ? 'Все фотографии нашли своё место' : 'Воспоминания начинаются с одного кадра'
+            drafts ? 'Все фотографии нашли свою локацию' : 'Воспоминания начинаются с одного кадра'
           }
         >
-          Загрузите снимки из поездки. Если в них есть координаты, мы предложим место.
+          Загрузите снимки из поездки. Если в них есть координаты, мы предложим локацию.
         </Empty>
       )}
       {selected && (
@@ -101,12 +101,12 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
               {selected.suggestion?.landmark?.name ||
                 selected.suggestion?.city?.name ||
                 selected.suggestion?.region?.name ||
-                'Место не определено'}
+                'Локация не определена'}
               {selected.taken_at && ` · ${date(selected.taken_at)}`}
             </p>
             {!selected.visit_id && (
               <p className="muted">
-                Проверьте место и дату перед сохранением. Оригинальные GPS-данные могут
+                Проверьте локацию и дату перед сохранением. Оригинальные GPS-данные могут
                 отсутствовать.
               </p>
             )}

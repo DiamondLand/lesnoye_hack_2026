@@ -61,6 +61,15 @@ export function VisitCard({
               visit.emotions[0] || 'В вашей истории'
             )}
           </span>
+          {onOpen && (
+            <button
+              className="text-button visit-open"
+              onClick={() => onOpen(visit)}
+              aria-label={`Открыть запись ${visit.name}`}
+            >
+              Открыть
+            </button>
+          )}
           <button
             className="icon-button"
             aria-label={`Редактировать ${visit.name}`}
@@ -160,19 +169,19 @@ export function Diary({ onAdd }: { onAdd: AddVisit }) {
     <>
       <div className="section-heading">
         <div>
-          <h2>Места, которые стали историей</h2>
+          <h2>Локации, которые стали историей</h2>
           <p>{visits.data.length} записей в вашем дневнике</p>
         </div>
         <button className="button primary" onClick={() => onAdd()}>
           <Plus size={18} />
-          Добавить место
+          Добавить локацию
         </button>
       </div>
       <div className="filters">
         <input
           aria-label="Поиск в дневнике"
           type="search"
-          placeholder="Поиск по месту или воспоминанию"
+          placeholder="Поиск по локации или воспоминанию"
           value={q}
           onChange={(e) => {
             setQ(e.target.value);
@@ -221,7 +230,7 @@ export function Diary({ onAdd }: { onAdd: AddVisit }) {
           action={
             !visits.data.length && (
               <button className="button primary" onClick={() => onAdd()}>
-                Отметить первое место
+                Отметить первую локацию
               </button>
             )
           }
@@ -326,7 +335,7 @@ export function Trips() {
       <div className="section-heading">
         <div>
           <h2>Маршруты, которые вы планируете</h2>
-          <p>Собирайте места в путешествия и выстраивайте порядок остановок</p>
+          <p>Собирайте локации в путешествия и выстраивайте порядок остановок</p>
         </div>
         <button className="button primary" onClick={() => setCreate(true)}>
           <Plus size={18} />
@@ -365,17 +374,17 @@ export function Trips() {
                       ? 'Маршрут в планах'
                       : realVisit
                         ? date(realVisit.visited_on)
-                        : 'Пока без мест'}
+                        : 'Пока без локаций'}
                   </span>
                   <h3>
                     {t.title}
                     <ArrowUpRight size={20} />
                   </h3>
                   <p className="line-clamp">
-                    {t.description || 'Добавьте места, чтобы спланировать маршрут.'}
+                    {t.description || 'Добавьте локации, чтобы спланировать маршрут.'}
                   </p>
                   <span className="trip-count">
-                    {route.length} мест в маршруте
+                    {route.length} локаций в маршруте
                     {route.some((v) => v.photo_ids.length)
                       ? ` · ${route.reduce((n, v) => n + v.photo_ids.length, 0)} фото`
                       : ''}
@@ -456,7 +465,7 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
           </button>
           <button className="button primary" onClick={() => onAdd({ tripId: t.id })}>
             <Plus size={16} />
-            Добавить место в маршрут
+            Добавить локацию в маршрут
           </button>
         </div>
       </div>
@@ -466,7 +475,7 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
           <h2>Маршрут путешествия</h2>
           <p>Перетащите блоки или используйте стрелки, чтобы изменить порядок остановок</p>
         </div>
-        <span className="muted">{visits.length} мест</span>
+        <span className="muted">{visits.length} локаций</span>
       </div>
       {routeAction.error && <Failure error={routeAction.error} />}
       {visits.length ? (
@@ -571,7 +580,7 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
                         void routeAction.run(async () => {
                           await api(`/visits/${v.id}`, { method: 'DELETE' });
                           void refresh();
-                          notice('Место убрано из маршрута');
+                          notice('Локация убрана из маршрута');
                         });
                     }}
                   >
@@ -584,14 +593,14 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
         </div>
       ) : (
         <Empty
-          title="Маршрут начинается с первого места"
+          title="Маршрут начинается с первой локации"
           action={
             <button className="button primary" onClick={() => onAdd({ tripId: t.id })}>
-              Добавить место в маршрут
+              Добавить локацию в маршрут
             </button>
           }
         >
-          Добавьте места — они появятся на карте маршрута. Отмечать посещение при этом не нужно.
+          Добавьте локации — они появятся на карте маршрута. Отмечать посещение при этом не нужно.
         </Empty>
       )}
       {action.error && <Failure error={action.error} />}
@@ -601,7 +610,7 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
         onClick={() => {
           if (
             window.confirm(
-              'Удалить путешествие? Запланированные места маршрута исчезнут, а записи дневника и фотографии сохранятся.',
+              'Удалить путешествие? Запланированные локации маршрута исчезнут, а записи дневника и фотографии сохранятся.',
             )
           )
             void action.run(async () => {
