@@ -305,7 +305,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
                 <Route path="/compare" element={<Comparison user={user.data} onAdd={onAdd} />} />
                 <Route
                   path="/profile"
-                  element={<Profile key={avatarVersion} user={user.data} onLogout={onLogout} />}
+                  element={<Profile avatarVersion={avatarVersion} user={user.data} onLogout={onLogout} />}
                 />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

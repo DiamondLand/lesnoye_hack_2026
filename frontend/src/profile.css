@@ -1,0 +1,228 @@
+.traveler-profile {
+  display: grid;
+  grid-template-columns: 252px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  max-width: 1080px;
+  margin-inline: auto;
+}
+.traveler-heading {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  padding: clamp(22px, 3vw, 38px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+.traveler-heading::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url('/russia-outline.svg') right center / 520px auto no-repeat;
+  opacity: 0.24;
+  mask-image: linear-gradient(90deg, transparent 30%, black);
+}
+.traveler-heading .profile-avatar {
+  flex: none;
+}
+.traveler-identity {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.traveler-identity h2 {
+  font-size: clamp(22px, 3vw, 32px);
+  margin: 0;
+}
+.traveler-identity p {
+  margin: 6px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.traveler-photo,
+.traveler-save,
+.traveler-counter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+}
+.traveler-counter {
+  justify-content: space-between;
+}
+.traveler-counter small {
+  color: var(--muted);
+  font-weight: 500;
+}
+.traveler-photo .upload-button {
+  width: auto;
+  min-height: 38px;
+  padding: 8px 14px;
+}
+.traveler-id {
+  background: var(--panel);
+  padding: 14px 18px;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  font-size: 13px;
+  text-align: left;
+}
+.traveler-id strong {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--accent);
+  font-size: 18px;
+}
+.traveler-id:hover {
+  border-color: var(--accent);
+}
+.traveler-menu {
+  display: grid;
+  padding: 10px;
+  gap: 4px;
+}
+.traveler-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: none;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: left;
+  min-height: 46px;
+}
+.traveler-menu svg,
+.traveler-profile .switch {
+  flex-shrink: 0;
+}
+.traveler-menu button:hover {
+  color: var(--text);
+  background: var(--panel-raised);
+}
+.traveler-menu button[aria-pressed='true'] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  font-weight: 700;
+}
+.traveler-menu .profile-logout {
+  border-top: 1px solid var(--hairline);
+  margin-top: 6px;
+  border-radius: 0;
+}
+.traveler-profile .profile-sections {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.traveler-profile .settings-panel {
+  min-width: 0;
+  padding: clamp(18px, 3vw, 32px);
+}
+.traveler-profile .settings-panel h2 {
+  font-size: 22px;
+  margin: 0 0 8px;
+}
+.traveler-profile .settings-panel h3 {
+  font-size: 17px;
+}
+.traveler-profile .settings-panel p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 16px;
+}
+.traveler-profile .setting-row > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.traveler-profile .setting-row strong,
+.traveler-profile .session-row strong {
+  font-size: 15px;
+}
+.traveler-profile .setting-row small,
+.traveler-profile .session-row small {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.traveler-profile .text-button {
+  font-size: 13px;
+  min-height: 40px;
+}
+.traveler-theme .custom-select {
+  width: min(220px, 100%);
+}
+.traveler-profile .telegram-connection {
+  margin-top: 0;
+  border-top: 0;
+}
+.traveler-profile .telegram-connection .setting-row {
+  flex-wrap: wrap;
+}
+.traveler-profile .telegram-connection .setting-row > span:first-child {
+  flex: 1 1 210px;
+}
+@media (max-width: 1000px) {
+  .traveler-profile {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .traveler-menu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .traveler-menu .profile-logout {
+    grid-column: span 2;
+    justify-content: center;
+    margin: 0;
+  }
+}
+@media (max-width: 650px) {
+  .traveler-heading {
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 20px 16px;
+  }
+  .traveler-heading .profile-avatar {
+    width: 64px;
+    height: 64px;
+    align-self: flex-start;
+  }
+  .traveler-id {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+  }
+  .traveler-id strong {
+    font-size: 15px;
+  }
+  .traveler-menu {
+    padding: 6px;
+  }
+  .traveler-menu button {
+    font-size: 13px;
+    gap: 6px;
+    padding: 8px;
+  }
+  .traveler-theme {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .traveler-theme .custom-select {
+    width: 100%;
+  }
+  .traveler-profile .session-row {
+    flex-wrap: wrap;
+  }
+  .traveler-profile .session-row > span {
+    flex-basis: 135px;
+  }
+}

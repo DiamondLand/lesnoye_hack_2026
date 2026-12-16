@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Compass, Plus } from 'lucide-react';
@@ -29,19 +29,26 @@ export function Passport({ user, onAdd }: { user: User; onAdd: AddVisit }) {
   const [opened, setOpened] = useState(false);
   const [selected, setSelected] = useState<Stamp | null>(null);
   const single = useSinglePage();
+  const coverRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!focusStamp) return;
     setOpened(true);
     setFilter(focusKind === 'region' || focusKind === 'landmark' ? focusKind : 'city');
   }, [focusStamp, focusKind]);
+  const stamps = useMemo(
+    () =>
+      (result.data ?? [])
+        .filter((s) => s.place.kind === filter)
+        .sort(
+          (a, b) =>
+            a.opened_on.localeCompare(b.opened_on) ||
+            a.place.name.localeCompare(b.place.name, 'ru'),
+        ),
+    [result.data, filter],
+  );
   if (result.isPending) return <Loading />;
   if (result.error) return <Failure error={result.error} retry={() => void result.refetch()} />;
-  const stamps = result.data
-    .filter((s) => s.place.kind === filter)
-    .sort(
-      (a, b) =>
-        a.opened_on.localeCompare(b.opened_on) || a.place.name.localeCompare(b.place.name, 'ru'),
-    );
   return (
     <section className="passport-experience" aria-label="Паспорт путешественника">
       <div className="passport-intro">
@@ -53,11 +60,16 @@ export function Passport({ user, onAdd }: { user: User; onAdd: AddVisit }) {
           Добавить посещение
         </button>
       </div>
-      <div className="passport-desk">
-        {!opened ? (
+      <div className="passport-desk" data-open={opened}>
+        <div className="passport-hinge">
           <button
+            ref={coverRef}
+            inert={opened}
             className="passport-cover"
-            onClick={() => setOpened(true)}
+            onClick={() => {
+              setOpened(true);
+              requestAnimationFrame(() => closeRef.current?.focus({ preventScroll: true }));
+            }}
             aria-label="Открыть паспорт путешественника"
           >
             <span className="passport-cover-title">
@@ -68,57 +80,58 @@ export function Passport({ user, onAdd }: { user: User; onAdd: AddVisit }) {
             <span className="passport-cover-owner">
               {user.display_name || 'Моя история путешествий'}
             </span>
-            <div className="passport-partners" aria-label="При поддержке Россельхозбанка">
+            <span className="passport-partners" aria-label="При поддержке Россельхозбанка">
               <span className="passport-support-label">При поддержке:</span>
               <img className="partner-rshb" src="/assets/rshb-logo.svg" alt="Россельхозбанк" />
-            </div>
+            </span>
             <span className="passport-cover-action">
               Открыть паспорт <ArrowRight size={17} />
             </span>
           </button>
-        ) : (
-          <>
-            <div className="passport-tools">
-              <div className="segmented" aria-label="Раздел паспорта">
-                {[
-                  ['city', 'Города'],
-                  ['region', 'Регионы'],
-                  ['landmark', 'Локации'],
-                ].map(([value, name]) => (
-                  <button
-                    key={value}
-                    aria-pressed={filter === value}
-                    className={filter === value ? 'selected' : ''}
-                    onClick={() => {
-                      setParams({}, { replace: true });
-                      setFilter(value);
-                    }}
-                  >
-                    {name}
-                  </button>
-                ))}
-              </div>
+        </div>
+        <div className="passport-tools" inert={!opened}>
+          <div className="segmented" aria-label="Раздел паспорта">
+            {[
+              ['city', 'Города'],
+              ['region', 'Регионы'],
+              ['landmark', 'Локации'],
+            ].map(([value, name]) => (
               <button
-                className="text-button"
+                key={value}
+                aria-pressed={filter === value}
+                className={filter === value ? 'selected' : ''}
                 onClick={() => {
-                  setOpened(false);
                   setParams({}, { replace: true });
+                  setFilter(value);
                 }}
               >
-                Закрыть паспорт
+                {name}
               </button>
-            </div>
-            <PassportBook
-              key={`${filter}-${single}-${focusStamp}-${stamps.map((s) => `${stampKey(s)}:${s.opened_on}`).join('|')}`}
-              stamps={stamps}
-              user={user}
-              single={single}
-              focusStamp={focusStamp}
-              onSelect={setSelected}
-              onAdd={onAdd}
-            />
-          </>
-        )}
+            ))}
+          </div>
+          <button
+            ref={closeRef}
+            className="text-button"
+            onClick={() => {
+              setOpened(false);
+              requestAnimationFrame(() => coverRef.current?.focus({ preventScroll: true }));
+              setParams({}, { replace: true });
+            }}
+          >
+            Закрыть паспорт
+          </button>
+        </div>
+        <div className="passport-content" inert={!opened}>
+          <PassportBook
+            key={`${filter}-${single}`}
+            stamps={stamps}
+            user={user}
+            single={single}
+            focusStamp={focusStamp}
+            onSelect={setSelected}
+            onAdd={onAdd}
+          />
+        </div>
       </div>
       {selected && (
         <Modal title={selected.place.name} onClose={() => setSelected(null)}>
@@ -148,16 +161,21 @@ function PassportBook({
   onAdd: AddVisit;
 }) {
   const step = single ? 1 : 2;
-  const [page, setPage] = useState(() => {
+  const [page, setPage] = useState(0);
+  useEffect(() => {
+    if (!focusStamp) return;
     const index = stamps.findIndex((stamp) => stampKey(stamp) === focusStamp);
-    return index < 0 ? 0 : Math.floor((1 + Math.floor(index / 4)) / step) * step;
-  });
+    if (index >= 0) setPage(Math.floor((1 + Math.floor(index / 4)) / step) * step);
+  }, [focusStamp, stamps, step]);
   const [turn, setTurn] = useState<{ to: number; direction: 'next' | 'previous' } | null>(null);
   const turnLock = useRef(false);
   const gesture = useRef<{ id: number; x: number; y: number; captured: boolean } | null>(null);
   const suppressClick = useRef(false);
   const count = Math.max(2, 1 + Math.ceil(stamps.length / 4));
   const total = single ? count : Math.ceil(count / 2) * 2;
+  useEffect(() => {
+    setPage((current) => Math.min(current, total - step));
+  }, [total, step]);
   const changePage = (direction: number) => {
     const to = page + direction * step;
     if (turnLock.current || to < 0 || to >= total) return;
@@ -171,13 +189,16 @@ function PassportBook({
   useEffect(() => {
     if (!turn) return;
     // Also finish when the browser suspends CSS animation events in a background tab.
-    const timer = setTimeout(() => {
-      setPage(turn.to);
-      setTurn(null);
-      turnLock.current = false;
-    }, 1050);
+    const timer = setTimeout(
+      () => {
+        setPage(turn.to);
+        setTurn(null);
+        turnLock.current = false;
+      },
+      single ? 550 : 850,
+    );
     return () => clearTimeout(timer);
-  }, [turn]);
+  }, [turn, single]);
   const finish = () => {
     if (!turn) return;
     setPage(turn.to);
@@ -242,7 +263,7 @@ function PassportBook({
     const dx = event.clientX - gesture.current.x;
     const dy = event.clientY - gesture.current.y;
     gesture.current = null;
-    if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+    if (Math.abs(dx) > 38 && Math.abs(dx) > Math.abs(dy) * 1.4) {
       suppressClick.current = true;
       changePage(dx < 0 ? 1 : -1);
     }
@@ -264,7 +285,7 @@ function PassportBook({
         className={`passport-book ${single ? 'passport-book-single' : ''} ${turn ? 'is-turning' : ''}`}
         onPointerDown={(e) => {
           suppressClick.current = false;
-          if (e.pointerType === 'touch' && !gesture.current) {
+          if (e.pointerType === 'touch' && e.isPrimary && !turn && !gesture.current) {
             gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, captured: false };
           }
         }}
@@ -306,17 +327,18 @@ function PassportBook({
             className={`passport-turning-sheet turn-${turn.direction}`}
             aria-hidden="true"
             inert
-            onAnimationEnd={finish}
+            onAnimationEnd={(event) => {
+              if (event.target === event.currentTarget) finish();
+            }}
           >
             <div className="passport-sheet-front">
               {renderPage(single ? page : turn.direction === 'next' ? page + 1 : page, true)}
             </div>
-            <div className="passport-sheet-back">
-              {renderPage(
-                single ? turn.to : turn.direction === 'next' ? turn.to : turn.to + 1,
-                true,
-              )}
-            </div>
+            {!single && (
+              <div className="passport-sheet-back">
+                {renderPage(turn.direction === 'next' ? turn.to : turn.to + 1, true)}
+              </div>
+            )}
           </div>
         )}
       </div>
