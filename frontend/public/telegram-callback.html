@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Telegram OAuth</title>
+<script>
+  const params = new URLSearchParams(location.search);
+  const message = {
+    type: 'telegram-oauth',
+    code: params.get('code'),
+    state: params.get('state'),
+    error: params.get('error'),
+  };
+  if (window.opener) {
+    window.opener.postMessage(message, location.origin);
+    window.close();
+  } else {
+    document.body.textContent = message.error || 'Авторизация завершена. Закройте это окно.';
+  }
+</script>

@@ -6,7 +6,7 @@ import { date, useApi } from './api';
 import type { Stamp, User } from './types';
 import type { AddVisit } from './Journal';
 import { Failure, Loading, Modal } from './ui';
-import { heraldry, PassportStamp, stampKey } from './PassportStamp';
+import { PassportStamp, stampKey } from './PassportStamp';
 
 function useSinglePage() {
   const [single, setSingle] = useState(() => matchMedia('(max-width: 700px)').matches);
@@ -45,8 +45,7 @@ export function Passport({ user, onAdd }: { user: User; onAdd: AddVisit }) {
     <section className="passport-experience" aria-label="Паспорт путешественника">
       <div className="passport-intro">
         <div>
-          <h2>Места остаются с вами.</h2>
-          <p>Один город — один штамп. Ваша история, страница за страницей.</p>
+          <h2>Личная география</h2>
         </div>
         <button className="button secondary" onClick={() => onAdd()}>
           <Plus size={17} />
@@ -60,21 +59,17 @@ export function Passport({ user, onAdd }: { user: User; onAdd: AddVisit }) {
             onClick={() => setOpened(true)}
             aria-label="Открыть паспорт путешественника"
           >
-            <span className="passport-cover-brand">БЫЛ.</span>
             <span className="passport-cover-title">
               Паспорт
               <br />
               путешественника
             </span>
-            <span className="passport-cover-seal">
-              <Compass size={84} strokeWidth={0.8} />
-            </span>
             <span className="passport-cover-owner">
               {user.display_name || 'Моя история путешествий'}
             </span>
             <div className="passport-partners" aria-label="При поддержке Финуниверситета и РСХБ">
-              <span className="partner-wordmark partner-fin"><i aria-hidden="true">Ф</i><b>Финуниверситет</b></span>
-              <span className="partner-wordmark partner-rshb"><i aria-hidden="true">Р</i><b>РСХБ</b></span>
+              <img className="partner-fin" src="/assets/finuniversity-logo.svg" alt="Финансовый университет" />
+              <img className="partner-rshb" src="/assets/rshb-logo.svg" alt="Россельхозбанк" />
             </div>
             <span className="passport-cover-action">
               Открыть паспорт <ArrowRight size={17} />
@@ -124,29 +119,11 @@ export function Passport({ user, onAdd }: { user: User; onAdd: AddVisit }) {
           </>
         )}
       </div>
-      <p className="passport-footnote">
-        Штампы и даты берём из вашей истории посещений. Нажмите на штамп, чтобы рассмотреть его.
-      </p>
       {selected && (
         <Modal title={selected.place.name} onClose={() => setSelected(null)}>
           <div className="passport-stamp-detail">
             <PassportStamp key={stampKey(selected)} stamp={selected} large />
             <p>Первое посещение: {date(selected.opened_on)}</p>
-            {heraldry[selected.place.place_id || ''] ? (
-              <a
-                href={heraldry[selected.place.place_id || ''].source}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Герб и сведения об изображении · Wikimedia Commons
-              </a>
-            ) : (
-              selected.place.kind === 'city' && (
-                <p className="muted">
-                  Герб этого города пока не добавлен. На штампе — его инициал.
-                </p>
-              )
-            )}
           </div>
         </Modal>
       )}
@@ -197,7 +174,7 @@ function PassportBook({
       setPage(turn.to);
       setTurn(null);
       turnLock.current = false;
-    }, 760);
+    }, 1050);
     return () => clearTimeout(timer);
   }, [turn]);
   const finish = () => {
@@ -209,21 +186,17 @@ function PassportBook({
   const renderPage = (index: number, decorative = false) => (
     <div className={`passport-paper ${index % 2 ? 'paper-right' : 'paper-left'}`}>
       <header>
-        <span>БЫЛ.</span>
+        <span>Пунктир</span>
         <span>{index === 0 ? 'Паспорт путешественника' : 'Отметки о посещении'}</span>
       </header>
       {index === 0 ? (
         <div className="passport-owner-page">
           <Compass size={58} strokeWidth={0.85} />
-          <span className="passport-owner-caption">Этот паспорт принадлежит</span>
+          <span className="passport-owner-caption">Путешественник</span>
           <h3>{user.display_name || 'Путешественнику'}</h3>
           <div className="passport-owner-rule" />
-          <p>
-            Пусть будет больше мест,
-            <br />к которым хочется вернуться.
-          </p>
           <span className="passport-owner-count">
-            Штампов в разделе: <strong>{stamps.length}</strong>
+            <strong>{stamps.length}</strong> штампов
           </span>
           <span className="passport-owner-since">
             С вами с {new Date(user.created_at).getFullYear()} года
@@ -248,7 +221,6 @@ function PassportBook({
         <div className="passport-blank-page">
           <BookOpen size={36} strokeWidth={1} />
           <h3>Здесь будет ваша история</h3>
-          <p>Отметьте посещение — и на странице появится первый штамп.</p>
           <button
             className="passport-paper-add"
             tabIndex={decorative ? -1 : 0}
@@ -291,7 +263,9 @@ function PassportBook({
         className={`passport-book ${single ? 'passport-book-single' : ''} ${turn ? 'is-turning' : ''}`}
         onPointerDown={(e) => {
           suppressClick.current = false;
-          if (e.pointerType === 'touch') gesture.current = { x: e.clientX, y: e.clientY };
+          if (e.pointerType === 'touch') {
+            gesture.current = { x: e.clientX, y: e.clientY };
+          }
         }}
         onPointerUp={pointerUp}
         onPointerCancel={() => {

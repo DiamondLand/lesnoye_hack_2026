@@ -4,6 +4,12 @@ import { api, date, refresh, send, setToken, useApi } from './api';
 import type { AuthSession, MapData, Session, Settings, User } from './types';
 import { download } from './Photos';
 import { Failure, Loading, Modal, ProtectedImage, useAction, useNotice } from './ui';
+import {
+  getTelegramMiniAppData,
+  TelegramLoginButton,
+  type TelegramConfig,
+  type TelegramCredential,
+} from './TelegramLogin';
 export function Profile({ user, onLogout }: { user: User; onLogout: () => void }) {
   const [name, setName] = useState(user.display_name || '');
   const [bio, setBio] = useState(user.bio || '');
@@ -14,6 +20,8 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
   const regions = useApi<MapData>('/map');
   const settings = useApi<Settings>('/settings');
   const sessions = useApi<AuthSession[]>('/auth/sessions');
+  const telegramConfig = useApi<TelegramConfig>('/auth/telegram/config');
+  const telegramOnly = user.email.endsWith('@telegram.invalid');
   return (
     <div className="profile-layout">
       <section className="panel profile-card">
@@ -29,7 +37,7 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
           )}
         </div>
         <h2>{user.display_name || 'Путешественник'}</h2>
-        <p>{user.email}</p>
+        <p>{telegramOnly ? 'Вход через Telegram' : user.email}</p>
         <small>ID для сравнения карт: {user.id}</small>
         <small>С нами с {date(user.created_at)}</small>
         <label className="button secondary upload-button">
@@ -78,7 +86,7 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
               const data = await api('/profile/export');
               download(
                 new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-                'byl-my-travels.json',
+                'punktir-my-travels.json',
               );
               notice('Данные выгружены');
             })
@@ -233,7 +241,7 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
           <div className="setting-row">
             <span>
               <strong>Электронная почта</strong>
-              <small>{user.email}</small>
+              <small>{telegramOnly ? 'Email не подключён · используется Telegram' : user.email}</small>
             </span>
             <button className="text-button" onClick={() => setSecurity('email')}>
               Изменить
@@ -247,6 +255,42 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
             <button className="text-button" onClick={() => setSecurity('password')}>
               Изменить
             </button>
+          </div>
+          <div className="telegram-connection">
+            <div className="setting-row">
+              <span>
+                <strong>Telegram</strong>
+                <small>
+                  {user.telegram_id
+                    ? `Подключён · ID ${user.telegram_id}`
+                    : 'Войдите через Telegram на любом устройстве и сохраните один профиль'}
+                </small>
+              </span>
+              {user.telegram_id ? (
+                <span className="connected-badge">Подключён</span>
+              ) : (
+                <TelegramLoginButton
+                  config={telegramConfig.data}
+                  disabled={action.busy}
+                  onCredential={(credential: TelegramCredential) =>
+                    void action.run(async () => {
+                      const path =
+                        'oauth_code' in credential
+                          ? '/auth/telegram/oauth/link'
+                          : '/auth/telegram/link';
+                      await send(path, credential);
+                      await refresh();
+                      notice('Telegram подключён к вашему профилю');
+                    })
+                  }
+                />
+              )}
+            </div>
+            {!user.telegram_id && getTelegramMiniAppData() && (
+              <p className="muted telegram-mini-hint">
+                Вы открыли приложение внутри Telegram — кнопка использует защищённые данные Mini App.
+              </p>
+            )}
           </div>
           <h3>Активные сеансы</h3>
           {sessions.isPending ? (

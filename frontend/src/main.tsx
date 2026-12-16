@@ -26,6 +26,7 @@ import { Failure, Loading, NoticeContext, ProtectedImage } from './ui';
 import { PlaceSearch } from './PlaceSearch';
 import { VisitEditor } from './VisitEditor';
 import type { VisitSeed } from './VisitEditor';
+import { getTelegramMiniAppData } from './TelegramLogin';
 import './styles.css';
 const Dashboard = lazy(() => import('./Dashboard').then((m) => ({ default: m.Dashboard })));
 const Diary = lazy(() => import('./Journal').then((m) => ({ default: m.Diary })));
@@ -73,11 +74,6 @@ const navigation = [
     subtitle: 'Общие места и новые идеи для путешествий',
   },
 ];
-declare global {
-  interface Window {
-    Telegram?: { WebApp: { initData: string; ready: () => void; expand: () => void } };
-  }
-}
 function App() {
   const [authenticated, setAuthenticated] = useState(!!token());
   const [notice, setNotice] = useState('');
@@ -99,7 +95,7 @@ function App() {
   }, [notice]);
   useEffect(() => {
     if (token()) return;
-    const initData = new URLSearchParams(location.hash.split('#')[1] || '').get('tgWebAppData');
+    const initData = getTelegramMiniAppData();
     if (!initData) return;
     setTelegramBusy(true);
     api<Session>('/auth/telegram', {
@@ -172,7 +168,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
     setMenu(false);
     setSearch(false);
     window.scrollTo(0, 0);
-    document.title = `${nav?.title || 'Личный кабинет'} — БЫЛ.`;
+    document.title = `${nav?.title || 'Личный кабинет'} — Пунктир`;
   }, [location.pathname, nav?.title]);
   useEffect(() => {
     const preference = settings.data?.map_theme || 'dark';
@@ -219,7 +215,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
       )}
       <aside className={`sidebar ${menu ? 'is-open' : ''}`}>
         <Link className="brand" to="/">
-          БЫЛ<span>.</span>
+          Пунктир<span>·</span>
         </Link>
         <p className="tagline">Вся страна. Твоя история.</p>
         <nav aria-label="Основная навигация">
@@ -315,7 +311,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
             </div>
           </Suspense>
           <footer className="app-footer">
-            <span>БЫЛ. Ваша история путешествий.</span>
+            <span>Пунктир Ваша история путешествий.</span>
             <span>Сохраняйте впечатления, открывайте новое.</span>
           </footer>
         </main>

@@ -558,4 +558,4 @@ class AnalyticsService:
             )
         start = date_from.isoformat() if date_from else "start"
         end = date_to.isoformat() if date_to else "latest"
-        return buffer.getvalue(), f"byl-analytics-{start}_{end}.zip"
+        return buffer.getvalue(), f"punktir-analytics-{start}_{end}.zip"

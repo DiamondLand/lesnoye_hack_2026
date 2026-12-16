@@ -1,8 +1,14 @@
 import { useState } from 'react';
 import { ArrowRight, MapPin, Eye, EyeOff } from 'lucide-react';
-import { send, setToken, queryClient } from './api';
+import { send, setToken, queryClient, useApi } from './api';
 import type { Session } from './types';
 import { Failure, useAction } from './ui';
+import {
+  getTelegramMiniAppData,
+  TelegramLoginButton,
+  type TelegramConfig,
+  type TelegramCredential,
+} from './TelegramLogin';
 export function Auth({ onLogin }: { onLogin: () => void }) {
   const [mode, setMode] = useState<'login' | 'register' | 'password'>('login');
   const [email, setEmail] = useState('');
@@ -12,6 +18,8 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
   const [show, setShow] = useState(false);
   const [sentAt, setSentAt] = useState(0);
   const { busy, error, run, setError } = useAction();
+  const telegramConfig = useApi<TelegramConfig>('/auth/telegram/config');
+  const miniAppData = getTelegramMiniAppData();
   const title =
     mode === 'login'
       ? 'С возвращением'
@@ -30,11 +38,17 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
     queryClient.clear();
     onLogin();
   }
+  function continueWithTelegram(credential: TelegramCredential) {
+    void run(async () => {
+      const path = 'oauth_code' in credential ? '/auth/telegram/oauth' : '/auth/telegram';
+      await login(await send<Session>(path, credential));
+    });
+  }
   return (
     <main className="auth-page">
       <section className="auth-story">
         <a href="#/" className="brand">
-          БЫЛ<span>.</span>
+          Пунктир<span>·</span>
         </a>
         <div className="auth-story-copy">
           <span className="story-tag">
@@ -70,7 +84,11 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                   mode === 'login'
                     ? { email, password }
                     : mode === 'register'
-                      ? { email, password, code }
+                      ? {
+                          email,
+                          password,
+                          code,
+                        }
                       : { email, new_password: password, code },
                 ),
               );
@@ -78,7 +96,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
           }}
         >
           <div className="small-brand">
-            БЫЛ<span>.</span>
+            Пунктир<span>·</span>
           </div>
           <h2>{title}</h2>
           <p className="muted">
@@ -159,6 +177,17 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                     : 'Сохранить пароль'}
             <ArrowRight size={18} />
           </button>
+          <div className="auth-divider"><span>или</span></div>
+          <TelegramLoginButton
+            config={telegramConfig.data}
+            disabled={busy}
+            onCredential={continueWithTelegram}
+          />
+          {!miniAppData && !telegramConfig.data?.client_id && (
+            <small className="telegram-config-hint">
+              Для браузерного входа администратору нужно указать Telegram Bot Token в настройках backend.
+            </small>
+          )}
           {sent && (
             <button
               className="text-button"

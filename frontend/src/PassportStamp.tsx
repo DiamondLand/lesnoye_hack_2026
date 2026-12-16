@@ -53,7 +53,7 @@ export function PassportStamp({ stamp, large = false }: { stamp: Stamp; large?: 
         </div>
         <h3>{place.name}</h3>
         <time dateTime={opened_on}>{opened_on.split('-').reverse().join('.')}</time>
-        <span className="passport-stamp-code">{place.region_code} / БЫЛ.</span>
+        <span className="passport-stamp-code">{place.region_code} / Пунктир</span>
       </div>
     </article>
   );
