@@ -54,7 +54,7 @@ async def send_confirmation_code(email: str, purpose: str) -> dict[str, str] | s
     )
 
     # Для локальной проверки раскомментируйте следующую строку.
-    return code
+    # return code
 
     try:
         await asyncio.to_thread(MailService.send_code, email, purpose, code)

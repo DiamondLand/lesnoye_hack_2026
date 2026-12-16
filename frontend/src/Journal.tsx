@@ -1,0 +1,469 @@
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowUpRight, MapPin, Pencil, Plus, Star, Trash2 } from 'lucide-react';
+import { api, date, refresh, send, useAll, useApi } from './api';
+import type { Route, Trip, Visit } from './types';
+import type { VisitSeed } from './VisitEditor';
+import { Empty, Failure, Loading, Modal, ProtectedImage, useAction, useNotice } from './ui';
+import { TravelMap } from './TravelMap';
+export type AddVisit = (seed?: VisitSeed) => void;
+export function VisitCard({
+  visit,
+  onEdit,
+  onOpen,
+}: {
+  visit: Visit;
+  onEdit: AddVisit;
+  onOpen?: (v: Visit) => void;
+}) {
+  return (
+    <article className="visit-card panel">
+      {visit.photo_ids.length ? (
+        <ProtectedImage
+          className="visit-cover"
+          path={`/photos/${visit.photo_ids[0]}`}
+          alt={visit.name}
+        />
+      ) : (
+        <div className="visit-cover no-photo">
+          <MapPin size={35} />
+          <span>{visit.region_code}</span>
+        </div>
+      )}
+      <div className="visit-copy">
+        <time dateTime={visit.visited_on}>{date(visit.visited_on)}</time>
+        <button
+          className="title-button"
+          onClick={() => (onOpen ? onOpen(visit) : onEdit({ visit }))}
+        >
+          <h3>{visit.name}</h3>
+        </button>
+        {visit.memory && <p className="line-clamp">{visit.memory}</p>}
+        <div className="visit-meta">
+          <span>
+            {visit.rating ? (
+              <>
+                <Star size={14} />
+                {visit.rating}/5
+              </>
+            ) : (
+              visit.emotions[0] || 'В вашей истории'
+            )}
+          </span>
+          <button
+            className="icon-button"
+            aria-label={`Редактировать ${visit.name}`}
+            onClick={() => onEdit({ visit })}
+          >
+            <Pencil size={16} />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+export function VisitDetails({
+  visit,
+  onClose,
+  onEdit,
+}: {
+  visit: Visit;
+  onClose: () => void;
+  onEdit: AddVisit;
+}) {
+  const action = useAction();
+  const notice = useNotice();
+  return (
+    <Modal title={visit.name} onClose={onClose}>
+      <div className="form-stack">
+        <p className="muted">
+          {date(visit.visited_on)} · {visit.region_code}
+        </p>
+        <p className="memory">{visit.memory || 'Воспоминание пока без заметки.'}</p>
+        <div className="chips">
+          {visit.emotions.map((e) => (
+            <span key={e}>{e}</span>
+          ))}
+          {visit.rating && <span>★ {visit.rating} из 5</span>}
+        </div>
+        <div className="photo-grid">
+          {visit.photo_ids.map((id) => (
+            <ProtectedImage key={id} path={`/photos/${id}`} alt={visit.name} />
+          ))}
+        </div>
+        {action.error && <Failure error={action.error} />}
+        <div className="form-footer">
+          <button
+            className="button danger"
+            disabled={action.busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  'Удалить воспоминание? Отметка исчезнет с карты, фотографии останутся в альбоме.',
+                )
+              )
+                void action.run(async () => {
+                  await api(`/visits/${visit.id}`, { method: 'DELETE' });
+                  void refresh();
+                  notice('Воспоминание удалено');
+                  onClose();
+                });
+            }}
+          >
+            <Trash2 size={16} />
+            Удалить
+          </button>
+          <button
+            className="button primary"
+            onClick={() => {
+              onClose();
+              onEdit({ visit });
+            }}
+          >
+            <Pencil size={16} />
+            Редактировать
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+export function Diary({ onAdd }: { onAdd: AddVisit }) {
+  const visits = useAll<Visit>('/visits');
+  const [q, setQ] = useState('');
+  const [year, setYear] = useState('');
+  const [region, setRegion] = useState('');
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Visit | null>(null);
+  if (visits.isPending) return <Loading />;
+  if (visits.error) return <Failure error={visits.error} retry={() => void visits.refetch()} />;
+  const filtered = [...visits.data]
+    .reverse()
+    .filter(
+      (v) =>
+        (!year || v.visited_on.startsWith(year)) &&
+        (!region || v.region_code === region) &&
+        `${v.name} ${v.memory || ''}`.toLowerCase().includes(q.toLowerCase()),
+    );
+  return (
+    <>
+      <div className="section-heading">
+        <div>
+          <h2>Места, которые стали историей</h2>
+          <p>{visits.data.length} записей в вашем дневнике</p>
+        </div>
+        <button className="button primary" onClick={() => onAdd()}>
+          <Plus size={18} />
+          Добавить место
+        </button>
+      </div>
+      <div className="filters">
+        <input
+          aria-label="Поиск в дневнике"
+          type="search"
+          placeholder="Поиск по месту или воспоминанию"
+          value={q}
+          onChange={(e) => {
+            setQ(e.target.value);
+            setPage(1);
+          }}
+        />
+        <select
+          aria-label="Год посещения"
+          value={year}
+          onChange={(e) => {
+            setYear(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">Все годы</option>
+          {[...new Set(visits.data.map((v) => v.visited_on.slice(0, 4)))]
+            .sort()
+            .reverse()
+            .map((y) => (
+              <option key={y}>{y}</option>
+            ))}
+        </select>
+        <select
+          aria-label="Регион"
+          value={region}
+          onChange={(e) => {
+            setRegion(e.target.value);
+            setPage(1);
+          }}
+        >
+          <option value="">Все регионы</option>
+          {[...new Set(visits.data.map((v) => v.region_code))].sort().map((r) => (
+            <option key={r}>{r}</option>
+          ))}
+        </select>
+      </div>
+      {filtered.length ? (
+        <div className="card-grid">
+          {filtered.slice(0, page * 12).map((v) => (
+            <VisitCard key={v.id} visit={v} onEdit={onAdd} onOpen={setSelected} />
+          ))}
+        </div>
+      ) : (
+        <Empty
+          title={visits.data.length ? 'Ничего не найдено' : 'Здесь будет ваша история'}
+          action={
+            !visits.data.length && (
+              <button className="button primary" onClick={() => onAdd()}>
+                Отметить первое место
+              </button>
+            )
+          }
+        >
+          {visits.data.length
+            ? 'Измените запрос или фильтры.'
+            : 'Начните с любимого города или недавней поездки.'}
+        </Empty>
+      )}
+      {filtered.length > page * 12 && (
+        <button className="button secondary load-more" onClick={() => setPage(page + 1)}>
+          Показать ещё
+        </button>
+      )}
+      {selected && (
+        <VisitDetails visit={selected} onClose={() => setSelected(null)} onEdit={onAdd} />
+      )}
+    </>
+  );
+}
+export function TripEditor({
+  trip,
+  onClose,
+  onSaved,
+}: {
+  trip?: Trip;
+  onClose: () => void;
+  onSaved?: (id: number) => void;
+}) {
+  const [title, setTitle] = useState(trip?.title || '');
+  const [description, setDescription] = useState(trip?.description || '');
+  const action = useAction();
+  const notice = useNotice();
+  return (
+    <Modal title={trip ? 'Изменить путешествие' : 'Новое путешествие'} onClose={onClose}>
+      <form
+        className="form-stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void action.run(async () => {
+            const result = await send<Trip>(
+              `/trips${trip ? `/${trip.id}` : ''}`,
+              { title, description: description || null },
+              trip ? 'PATCH' : 'POST',
+            );
+            void refresh();
+            notice(trip ? 'Путешествие обновлено' : 'Путешествие создано');
+            onClose();
+            onSaved?.(result.id);
+          });
+        }}
+      >
+        <label>
+          Название
+          <input
+            autoFocus
+            required
+            maxLength={150}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="Выходные в Карелии"
+          />
+        </label>
+        <label>
+          Описание
+          <textarea
+            rows={4}
+            maxLength={5000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Куда отправились и что хотелось увидеть"
+          />
+        </label>
+        {action.error && <Failure error={action.error} />}
+        <button className="button primary" disabled={action.busy}>
+          {action.busy ? 'Сохраняем…' : 'Сохранить путешествие'}
+        </button>
+      </form>
+    </Modal>
+  );
+}
+export function Trips() {
+  const trips = useAll<Trip>('/trips');
+  const visits = useAll<Visit>('/visits');
+  const [create, setCreate] = useState(false);
+  const [q, setQ] = useState('');
+  const navigate = useNavigate();
+  if (trips.isPending || visits.isPending) return <Loading />;
+  if (trips.error || visits.error)
+    return (
+      <Failure
+        error={trips.error || visits.error}
+        retry={() => {
+          void trips.refetch();
+          void visits.refetch();
+        }}
+      />
+    );
+  const filtered = trips.data.filter((t) => t.title.toLowerCase().includes(q.toLowerCase()));
+  return (
+    <>
+      <div className="section-heading">
+        <div>
+          <h2>Дороги, которые вы выбрали</h2>
+          <p>Объединяйте места и воспоминания в путешествия</p>
+        </div>
+        <button className="button primary" onClick={() => setCreate(true)}>
+          <Plus size={18} />
+          Новое путешествие
+        </button>
+      </div>
+      <div className="filters">
+        <input
+          type="search"
+          aria-label="Найти путешествие"
+          placeholder="Найти путешествие"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </div>
+      {filtered.length ? (
+        <div className="card-grid">
+          {filtered.map((t) => {
+            const route = visits.data.filter((v) => v.trip_id === t.id);
+            const photo = route.find((v) => v.photo_ids.length)?.photo_ids[0];
+            return (
+              <Link className="trip-card panel" to={`/trips/${t.id}`} key={t.id}>
+                {photo ? (
+                  <ProtectedImage path={`/photos/${photo}`} alt={t.title} />
+                ) : (
+                  <div className="trip-art">
+                    <MapPin size={44} />
+                    <span>Новая дорога</span>
+                  </div>
+                )}
+                <div className="trip-copy">
+                  <span className="muted">
+                    {route.length ? date(route[0].visited_on) : 'Пока без посещений'}
+                  </span>
+                  <h3>
+                    {t.title}
+                    <ArrowUpRight size={20} />
+                  </h3>
+                  <p className="line-clamp">
+                    {t.description || 'Соберите здесь места одного путешествия.'}
+                  </p>
+                  <span className="trip-count">
+                    {route.length} мест · {route.reduce((n, v) => n + v.photo_ids.length, 0)} фото
+                  </span>
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      ) : (
+        <Empty
+          title={q ? 'Путешествие не найдено' : 'Следующая глава — за вами'}
+          action={
+            <button className="button primary" onClick={() => setCreate(true)}>
+              Создать путешествие
+            </button>
+          }
+        >
+          Выходные за городом или большая поездка через всю страну — сохраните маршрут целиком.
+        </Empty>
+      )}
+      {create && (
+        <TripEditor onClose={() => setCreate(false)} onSaved={(id) => navigate(`/trips/${id}`)} />
+      )}
+    </>
+  );
+}
+export function TripPage({ onAdd }: { onAdd: AddVisit }) {
+  const { id } = useParams();
+  const trip = useApi<Route>(`/trips/${id}`);
+  const [edit, setEdit] = useState(false);
+  const [selected, setSelected] = useState<Visit | null>(null);
+  const action = useAction();
+  const navigate = useNavigate();
+  const notice = useNotice();
+  if (trip.isPending) return <Loading />;
+  if (trip.error) return <Failure error={trip.error} retry={() => void trip.refetch()} />;
+  const t = trip.data;
+  return (
+    <>
+      <Link className="back-link" to="/trips">
+        <ArrowLeft size={17} />
+        Все путешествия
+      </Link>
+      <div className="section-heading">
+        <div>
+          <h2>{t.title}</h2>
+          <p className="memory">{t.description}</p>
+        </div>
+        <div className="button-group">
+          <button className="button secondary" onClick={() => setEdit(true)}>
+            <Pencil size={16} />
+            Изменить
+          </button>
+          <button className="button primary" onClick={() => onAdd({ tripId: t.id })}>
+            <Plus size={16} />
+            Добавить место
+          </button>
+        </div>
+      </div>
+      <TravelMap route={t.visits} onAdd={(place) => onAdd({ place, tripId: t.id })} />
+      <div className="section-heading">
+        <h2>Маршрут путешествия</h2>
+        <span className="muted">{t.visits.length} мест</span>
+      </div>
+      {t.visits.length ? (
+        <div className="route-list">
+          {t.visits.map((v, i) => (
+            <div className="route-stop" key={v.id}>
+              <span className="route-number">{i + 1}</span>
+              <VisitCard visit={v} onEdit={onAdd} onOpen={setSelected} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Empty
+          title="Маршрут начинается с первого места"
+          action={
+            <button className="button primary" onClick={() => onAdd({ tripId: t.id })}>
+              Добавить посещение
+            </button>
+          }
+        >
+          Отметьте места — они появятся на карте путешествия.
+        </Empty>
+      )}
+      {action.error && <Failure error={action.error} />}
+      <button
+        className="text-button danger-text"
+        disabled={action.busy}
+        onClick={() => {
+          if (
+            window.confirm('Удалить путешествие? Все посещения и фотографии сохранятся в дневнике.')
+          )
+            void action.run(async () => {
+              await api(`/trips/${t.id}`, { method: 'DELETE' });
+              void refresh();
+              notice('Путешествие удалено, воспоминания сохранены');
+              navigate('/trips');
+            });
+        }}
+      >
+        Удалить путешествие
+      </button>
+      {edit && <TripEditor trip={t} onClose={() => setEdit(false)} />}{' '}
+      {selected && (
+        <VisitDetails visit={selected} onClose={() => setSelected(null)} onEdit={onAdd} />
+      )}
+    </>
+  );
+}

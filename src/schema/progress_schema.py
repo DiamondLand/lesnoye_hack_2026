@@ -1,4 +1,5 @@
 from datetime import date, datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -87,3 +88,21 @@ class CollectionSchema(BaseModel):
     completed: bool
     items: list[PlaceSchema]
     visited_ids: list[str]
+
+
+class ComparisonSideSchema(BaseModel):
+    user_id: int
+    display_name: str | None
+    city_count: int
+    cities: list[PlaceSchema]
+    visited_region_codes: list[str]
+
+
+class ComparisonSchema(BaseModel):
+    me: ComparisonSideSchema
+    friend: ComparisonSideSchema
+    common_cities: list[PlaceSchema]
+    only_me: list[PlaceSchema]
+    only_friend: list[PlaceSchema]
+    winner: Literal["me", "friend", "tie"]
+    difference: int

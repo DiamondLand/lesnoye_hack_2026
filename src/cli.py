@@ -28,7 +28,7 @@ app = FastAPI(
 )
 
 start_time = time.time()
-WIREFRAME_DIR = Path(__file__).resolve().parents[1] / "wireframe"
+FRONTEND_DIR = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 
 
 @app.exception_handler(RequestValidationError)
@@ -65,11 +65,11 @@ app.include_router(travel.router, prefix="/api/v1", tags=["Дневник и п�
 app.include_router(photo.router, prefix="/api/v1/photos", tags=["Фотографии"])
 app.include_router(travel_map.router, prefix="/api/v1", tags=["Карта и прогресс"])
 app.include_router(profile.router, prefix="/api/v1", tags=["Личный кабинет"])
-if WIREFRAME_DIR.is_dir():
+if FRONTEND_DIR.is_dir():
     app.mount(
         "/",
-        StaticFiles(directory=WIREFRAME_DIR, html=True),
-        name="wireframe",
+        StaticFiles(directory=FRONTEND_DIR, html=True),
+        name="frontend",
     )
 
 

@@ -1,0 +1,33 @@
+{
+  "name": "byl-travel",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "typecheck": "tsc -b",
+    "format": "prettier --write src scripts *.json *.ts index.html",
+    "format:check": "prettier --check src scripts *.json *.ts index.html",
+    "map:generate": "node scripts/generate-map.mjs"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.80.7",
+    "d3-geo": "^3.1.2",
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.6.2"
+  },
+  "devDependencies": {
+    "@types/d3-geo": "^3.1.1",
+    "@types/geojson": "^7946.0.16",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^4.5.1",
+    "prettier": "^3.10.3",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5"
+  }
+}

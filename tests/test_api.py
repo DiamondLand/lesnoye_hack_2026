@@ -119,6 +119,37 @@ class TravelTest(unittest.TestCase):
         self.use(session)
         return session
 
+    def test_map_comparison(self):
+        self.call("GET", "/map/compare?friend_id=1", 401)
+        me = self.register("compare_me")
+        friend = self.register("compare_friend")
+        friend_id = friend["user"]["id"]
+        path = f"/map/compare?friend_id={friend_id}"
+        def visit(name, day):
+            city = self.call("GET", "/places", params={"q": name, "kind": "city"})[0]
+            self.call("POST", "/visits", 201, json={
+                "location": {"place_id": city["place_id"]}, "visited_on": day,
+            })
+        visit("Суздаль", "2024-01-01")
+        self.use(me)
+        visit("Суздаль", "2024-01-01")
+        self.assertEqual(self.call("GET", path)["winner"], "tie")
+        visit("Суздаль", "2024-02-01")
+        visit("Казань", "2024-03-01")
+        result = self.call("GET", path)
+        self.assertEqual(result["me"]["city_count"], 2)
+        self.assertEqual(result["friend"]["city_count"], 1)
+        self.assertEqual(result["winner"], "me")
+        self.assertEqual(result["difference"], 1)
+        self.assertEqual(len(result["common_cities"]), 1)
+        self.assertEqual(len(result["only_me"]), 1)
+        self.assertEqual(result["only_friend"], [])
+        self.call("GET", f"/map/compare?friend_id={me['user']['id']}", 422)
+        self.use(friend)
+        self.call("PATCH", "/settings", json={"private_profile": True})
+        self.use(me)
+        self.call("GET", path, 404)
+
     def test_password_reset_and_logout(self):
         session = self.register("password_user")
         email = session["user"]["email"]

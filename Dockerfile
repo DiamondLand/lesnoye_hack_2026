@@ -1,3 +1,10 @@
+FROM node:22-alpine AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend ./
+RUN npm run build
+
 FROM python:3.13.7-slim
 
 ARG POETRY_VERSION=2.2.1
@@ -19,6 +26,7 @@ RUN poetry install --only main --no-root --no-ansi
 
 COPY middleware.py my_logger.py ./
 COPY src ./src
+COPY --from=frontend /frontend/dist ./frontend/dist
 COPY docker_entrypoint.py /usr/local/bin/docker-entrypoint.py
 RUN poetry install --only main --no-ansi \
     && addgroup --gid "${APP_GID}" app \

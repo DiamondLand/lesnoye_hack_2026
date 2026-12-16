@@ -9,6 +9,7 @@ from src.schema.progress_schema import (
     AchievementSeenSchema,
     AchievementSummarySchema,
     CollectionSchema,
+    ComparisonSchema,
     MapSchema,
     StampSchema,
     StatisticsSchema,
@@ -16,6 +17,7 @@ from src.schema.progress_schema import (
 from src.schema.travel_schema import Latitude, Longitude, PlaceSchema, SuggestionSchema
 from src.service.achievement_service import AchievementService
 from src.service.catalog_service import REGION_FILE, catalog
+from src.service.comparison_service import ComparisonService
 from src.service.progress_service import ProgressService
 from src.utils.depends import CurrentUser
 
@@ -100,3 +102,10 @@ async def achievements_seen(schema: AchievementSeenSchema, user: CurrentUser):
 async def collections(user: CurrentUser):
     progress = await ProgressService.load(user.id)
     return progress.collections()
+
+
+@router.get(
+    "/map/compare", response_model=ComparisonSchema, summary="Сравнение карт путешественников"
+)
+async def compare_maps(user: CurrentUser, friend_id: int = Query(..., gt=0)):
+    return await ComparisonService.compare(user, friend_id)

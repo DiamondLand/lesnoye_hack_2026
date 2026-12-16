@@ -1,0 +1,176 @@
+import { Link } from 'react-router-dom';
+import { ArrowRight, Building2, Camera, MapPin, Plus } from 'lucide-react';
+import { useAll, useApi } from './api';
+import type { Achievement, Photo, Stats, Visit } from './types';
+import type { AddVisit } from './Journal';
+import { VisitCard } from './Journal';
+import { TravelMap } from './TravelMap';
+import { badge } from './ProgressPages';
+import { Empty, Failure, Loading, Progress } from './ui';
+import { PlaceSearch } from './PlaceSearch';
+export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
+  const stats = useApi<Stats>('/stats');
+  const visits = useAll<Visit>('/visits');
+  const photos = useAll<Photo>('/photos', 100);
+  const achievements = useApi<Achievement[]>('/achievements');
+  if (stats.isPending) return <Loading />;
+  if (stats.error) return <Failure error={stats.error} retry={() => void stats.refetch()} />;
+  const s = stats.data;
+  return (
+    <>
+      <section className="stats-strip panel">
+        <div className="stat">
+          <MapPin />
+          <div>
+            <strong>{s.regions}</strong>
+            <span>регионов</span>
+          </div>
+        </div>
+        <div className="stat">
+          <Building2 />
+          <div>
+            <strong>{s.cities}</strong>
+            <span>городов</span>
+          </div>
+        </div>
+        <div className="stat">
+          <Camera />
+          <div>
+            <strong>{photos.data?.length ?? '—'}</strong>
+            <span>фотографий</span>
+          </div>
+        </div>
+        <div className="stat level-stat">
+          <img src="/assets/crest.png" alt="" />
+          <div>
+            <small>Ваш уровень</small>
+            <strong>{s.level}</strong>
+            <Progress value={s.regions} total={s.next_level_regions || s.total_regions} />
+            <small>
+              {s.next_level_regions
+                ? `${s.regions} / ${s.next_level_regions} регионов до нового уровня`
+                : 'Вся страна открыта'}
+            </small>
+          </div>
+        </div>
+        <div className="country-stat">
+          <div
+            className="ring"
+            style={{
+              background: `conic-gradient(var(--accent) ${s.country_percent}%, var(--border) 0)`,
+            }}
+          >
+            <span>{Math.round(s.country_percent)}%</span>
+          </div>
+          <span>
+            России
+            <br />
+            исследовано
+          </span>
+        </div>
+      </section>
+      <div className="dashboard-grid">
+        <TravelMap onAdd={(place) => onAdd({ place })} />
+        <aside className="panel achievement-preview">
+          <div className="panel-heading">
+            <h2>Достижения</h2>
+            <Link to="/achievements" aria-label="Все достижения">
+              <ArrowRight size={19} />
+            </Link>
+          </div>
+          {achievements.isPending ? (
+            <Loading />
+          ) : achievements.error ? (
+            <Failure error={achievements.error} retry={() => void achievements.refetch()} />
+          ) : (
+            <div className="mini-badges">
+              {[...achievements.data]
+                .sort((a, b) => Number(b.unlocked) - Number(a.unlocked))
+                .slice(0, 4)
+                .map((a) => (
+                  <Link to="/achievements" className={a.unlocked ? '' : 'locked'} key={a.key}>
+                    <img src={`/assets/${badge[a.key]}.png`} alt="" />
+                    <strong>{a.name}</strong>
+                    <small>{a.unlocked ? 'Получено' : `${a.current} / ${a.target}`}</small>
+                  </Link>
+                ))}
+            </div>
+          )}
+          <div className="next-adventure">
+            <span>Куда дальше?</span>
+            <p>
+              Ваша следующая история
+              <br />
+              начинается с нового места.
+            </p>
+            <button className="button primary" onClick={() => onAdd()}>
+              <Plus size={17} />Я здесь был
+            </button>
+          </div>
+        </aside>
+      </div>
+      <section className="quick-search panel">
+        <div>
+          <h2>У каждого места — своя история</h2>
+          <p>Найдите город или место и добавьте его на карту.</p>
+        </div>
+        <PlaceSearch label="Поиск по России" onSelect={(place) => onAdd({ place })} />
+      </section>
+      <div className="section-heading">
+        <div>
+          <h2>Последние воспоминания</h2>
+          <p>Моменты, которые остаются с вами</p>
+        </div>
+        <Link className="text-button" to="/diary">
+          Весь дневник
+          <ArrowRight size={17} />
+        </Link>
+      </div>
+      {visits.isPending ? (
+        <Loading />
+      ) : visits.error ? (
+        <Failure error={visits.error} retry={() => void visits.refetch()} />
+      ) : visits.data.length ? (
+        <div className="card-grid">
+          {visits.data
+            .slice(-3)
+            .reverse()
+            .map((v) => (
+              <VisitCard key={v.id} visit={v} onEdit={onAdd} />
+            ))}
+        </div>
+      ) : (
+        <Empty
+          title="На вашей карте пока нет отметок"
+          action={
+            <button className="button primary" onClick={() => onAdd()}>
+              Добавить первое место
+            </button>
+          }
+        >
+          Вспомните поездку, которую хочется сохранить. Дальнее путешествие или прогулка по
+          соседнему городу — всё считается.
+        </Empty>
+      )}
+      <section className="districts panel">
+        <div className="panel-heading">
+          <h2>Открывая страну</h2>
+          <span className="muted">По федеральным округам</span>
+        </div>
+        <div className="district-grid">
+          {s.districts.map((d) => (
+            <div key={d.name}>
+              <div className="progress-label">
+                <span>{d.name}</span>
+                <strong>
+                  {d.visited}/{d.total}
+                </strong>
+              </div>
+              <Progress value={d.visited} total={d.total} label={d.name} />
+            </div>
+          ))}
+        </div>
+      </section>
+    </>
+  );
+}
