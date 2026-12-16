@@ -74,18 +74,8 @@ export function Modal({
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const closing = useRef(false);
-  const timer = useRef<number | null>(null);
-  const [isClosing, setIsClosing] = useState(false);
   const requestClose = () => {
-    if (closing.current) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      onClose();
-      return;
-    }
-    closing.current = true;
-    setIsClosing(true);
-    timer.current = window.setTimeout(onClose, 180);
+    onClose();
   };
   useEffect(() => {
     const dialog = ref.current!;
@@ -94,8 +84,7 @@ export function Modal({
     const overflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
-      if (timer.current !== null) window.clearTimeout(timer.current);
-      dialog.close();
+      if (dialog.open) dialog.close();
       document.body.style.overflow = overflow;
       previous?.focus();
     };
@@ -103,7 +92,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className={`modal ${isClosing ? 'is-closing' : ''}`}
+      className="modal"
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();

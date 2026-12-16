@@ -1,4 +1,4 @@
-.passport-partner-name { max-width: 120px; color: #19392f; font-size: 12px; font-weight: 700; line-height: 1.5; }
+.passport-partners img { width: 124px; height: 58px; object-fit: contain; }
 .passport-cover .passport-partners { margin-block: auto; padding: 22px 14px; background: #fff; border-radius: 12px; gap: 20px; }
 .passport-cover .passport-cover-owner { margin-top: 24px; }
 .passport-owner-count { display: flex; flex-direction: column; gap: 6px; margin-top: 30px; }
