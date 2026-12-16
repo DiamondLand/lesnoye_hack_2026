@@ -8,6 +8,12 @@
     "typecheck": "npm --prefix frontend run typecheck",
     "format": "npm --prefix frontend run format",
     "format:check": "npm --prefix frontend run format:check",
-    "map:generate": "npm --prefix frontend run map:generate"
+    "map:generate": "npm --prefix frontend run map:generate",
+    "backend": ".venv/bin/python -m src",
+    "backend:uvicorn": ".venv/bin/uvicorn src.cli:app --reload --host 127.0.0.1 --port 8000",
+    "dev:all": "concurrently -k -n api,web -c blue,green \"npm run backend\" \"npm run dev\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
   }
 }

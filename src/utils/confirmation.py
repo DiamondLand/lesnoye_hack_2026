@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import hmac
+import logging
 import smtplib
 from datetime import UTC, datetime, timedelta
 
@@ -14,6 +15,8 @@ from src.schema.auth_schema import CodeSchema
 from src.service.mail_service import MailService
 from src.utils.generator import generate_temp_code
 from src.utils.rate_limit import enforce_rate_limit
+
+logger = logging.getLogger("backend")
 
 
 def _code_hash(email: str, purpose: str, code: str) -> str:
@@ -63,6 +66,7 @@ async def send_confirmation_code(email: str, purpose: str) -> dict[str, str] | s
     try:
         await asyncio.to_thread(MailService.send_code, email, purpose, code)
     except (OSError, ValueError, HTTPException, smtplib.SMTPException) as exc:
+        logger.exception("Не удалось отправить код подтверждения на %s", email)
         if config.MODE == "DEV" and config.MAIL_CODE_TO_CONSOLE:
             return result
         await EmailCodeORM.filter(email=email, purpose=purpose, code_hash=encoded).delete()
