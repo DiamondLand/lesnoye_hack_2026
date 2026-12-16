@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, MapPin, Eye, EyeOff } from 'lucide-react';
-import { ApiError, send, setToken, queryClient, useApi } from './api';
+import { send, setToken, queryClient, useApi } from './api';
 import type { Session } from './types';
 import { Failure, useAction } from './ui';
 import {
@@ -17,7 +17,6 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
   const [sent, setSent] = useState(false);
   const [show, setShow] = useState(false);
   const [sentAt, setSentAt] = useState(0);
-  const [telegramCredential, setTelegramCredential] = useState<TelegramCredential | null>(null);
   const { busy, error, run, setError } = useAction();
   const telegramConfig = useApi<TelegramConfig>('/auth/telegram/config');
   const miniAppData = getTelegramMiniAppData();
@@ -41,18 +40,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
   }
   function continueWithTelegram(credential: TelegramCredential) {
     void run(async () => {
-      try {
-        await login(await send<Session>('/auth/telegram', credential));
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 404) {
-          setTelegramCredential(credential);
-          setMode('register');
-          setSent(false);
-          setError(new Error('Telegram подтверждён. Укажите почту — мы создадим единый профиль.'));
-          return;
-        }
-        throw error;
-      }
+      await login(await send<Session>('/auth/telegram', credential));
     });
   }
   return (
@@ -99,7 +87,6 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                           email,
                           password,
                           code,
-                          ...(telegramCredential ? { telegram: telegramCredential } : {}),
                         }
                       : { email, new_password: password, code },
                 ),
@@ -197,11 +184,6 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                 disabled={busy}
                 onCredential={continueWithTelegram}
               />
-              {telegramCredential && mode === 'register' && (
-                <small className="telegram-linked-hint">
-                  Telegram будет привязан к новому профилю после подтверждения почты.
-                </small>
-              )}
             </>
           )}
           {sent && (

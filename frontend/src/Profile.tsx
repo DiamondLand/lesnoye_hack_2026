@@ -21,6 +21,7 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
   const settings = useApi<Settings>('/settings');
   const sessions = useApi<AuthSession[]>('/auth/sessions');
   const telegramConfig = useApi<TelegramConfig>('/auth/telegram/config');
+  const telegramOnly = user.email.endsWith('@telegram.invalid');
   return (
     <div className="profile-layout">
       <section className="panel profile-card">
@@ -36,7 +37,7 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
           )}
         </div>
         <h2>{user.display_name || 'Путешественник'}</h2>
-        <p>{user.email}</p>
+        <p>{telegramOnly ? 'Вход через Telegram' : user.email}</p>
         <small>ID для сравнения карт: {user.id}</small>
         <small>С нами с {date(user.created_at)}</small>
         <label className="button secondary upload-button">
@@ -240,7 +241,7 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
           <div className="setting-row">
             <span>
               <strong>Электронная почта</strong>
-              <small>{user.email}</small>
+              <small>{telegramOnly ? 'Email не подключён · используется Telegram' : user.email}</small>
             </span>
             <button className="text-button" onClick={() => setSecurity('email')}>
               Изменить
