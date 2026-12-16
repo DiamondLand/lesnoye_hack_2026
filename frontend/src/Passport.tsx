@@ -153,7 +153,7 @@ function PassportBook({
   });
   const [turn, setTurn] = useState<{ to: number; direction: 'next' | 'previous' } | null>(null);
   const turnLock = useRef(false);
-  const gesture = useRef<{ x: number; y: number } | null>(null);
+  const gesture = useRef<{ id: number; x: number; y: number; captured: boolean } | null>(null);
   const suppressClick = useRef(false);
   const count = Math.max(2, 1 + Math.ceil(stamps.length / 4));
   const total = single ? count : Math.ceil(count / 2) * 2;
@@ -237,7 +237,7 @@ function PassportBook({
     </div>
   );
   const pointerUp = (event: PointerEvent) => {
-    if (!gesture.current) return;
+    if (!gesture.current || gesture.current.id !== event.pointerId) return;
     const dx = event.clientX - gesture.current.x;
     const dy = event.clientY - gesture.current.y;
     gesture.current = null;
@@ -263,8 +263,18 @@ function PassportBook({
         className={`passport-book ${single ? 'passport-book-single' : ''} ${turn ? 'is-turning' : ''}`}
         onPointerDown={(e) => {
           suppressClick.current = false;
-          if (e.pointerType === 'touch') {
-            gesture.current = { x: e.clientX, y: e.clientY };
+          if (e.pointerType === 'touch' && !gesture.current) {
+            gesture.current = { id: e.pointerId, x: e.clientX, y: e.clientY, captured: false };
+          }
+        }}
+        onPointerMove={(e) => {
+          const current = gesture.current;
+          if (!current || current.id !== e.pointerId || current.captured) return;
+          const dx = e.clientX - current.x;
+          const dy = e.clientY - current.y;
+          if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            e.currentTarget.setPointerCapture(e.pointerId);
+            current.captured = true;
           }
         }}
         onPointerUp={pointerUp}

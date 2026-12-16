@@ -45,14 +45,7 @@ export function VisitEditor({
   const upload = useAction();
   const notice = useNotice();
   const changed = () => {
-    if (
-      window.confirm(
-        planning
-          ? 'Закрыть форму? Несохранённые изменения будут потеряны.'
-          : 'Закрыть запись? Несохранённые изменения будут потеряны. Загруженные фото останутся в альбоме.',
-      )
-    )
-      onClose();
+    onClose();
   };
   return (
     <Modal
@@ -264,15 +257,21 @@ export function VisitEditor({
                 </select>
               </label>
             </div>
-            <label>
-              Что запомнилось
+            <label className="memory-editor-field">
+              <span className="memory-editor-label">
+                <span>Что запомнилось</span>
+                <small>{memory.length.toLocaleString('ru-RU')}/10 000</small>
+              </span>
               <textarea
+                className="memory-editor"
                 rows={4}
                 maxLength={10000}
+                spellCheck
                 value={memory}
                 onChange={(e) => setMemory(e.target.value)}
-                placeholder="Каким был этот день?"
+                placeholder="Опишите день так, чтобы через год снова услышать его звуки, увидеть свет и вспомнить главное…"
               />
+              <span className="memory-editor-hint">Можно писать в несколько абзацев — переносы сохранятся.</span>
             </label>
             <div className="form-row">
               <label>
@@ -296,10 +295,14 @@ export function VisitEditor({
                 />
               </label>
             </div>
-            <div>
-              <h3>
-                Фотографии <span className="muted">{photos.length}/30</span>
-              </h3>
+            <div className="editor-photos">
+              <div className="editor-section-heading">
+                <div>
+                  <h3>Фотографии</h3>
+                  <p>Добавьте детали, к которым захочется вернуться.</p>
+                </div>
+                <span className="editor-count">{photos.length}/30</span>
+              </div>
               <div className="photo-picker">
                 {photos.map((id) => (
                   <div key={id}>

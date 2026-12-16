@@ -144,13 +144,12 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
                 className="button danger"
                 disabled={action.busy}
                 onClick={() => {
-                  if (window.confirm('Удалить фотографию без возможности восстановления?'))
-                    void action.run(async () => {
-                      await api(`/photos/${selected.id}`, { method: 'DELETE' });
-                      void refresh();
-                      setSelected(null);
-                      notice('Фотография удалена');
-                    });
+                  void action.run(async () => {
+                    await api(`/photos/${selected.id}`, { method: 'DELETE' });
+                    void refresh();
+                    setSelected(null);
+                    notice('Фотография удалена');
+                  });
                 }}
               >
                 <Trash2 size={16} />

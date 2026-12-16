@@ -355,11 +355,10 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
             className="text-button danger-text"
             disabled={action.busy}
             onClick={() => {
-              if (window.confirm('Завершить все сеансы, включая текущий?'))
-                void action.run(async () => {
-                  await api('/auth/logout', { method: 'POST' });
-                  onLogout();
-                });
+              void action.run(async () => {
+                await api('/auth/logout', { method: 'POST' });
+                onLogout();
+              });
             }}
           >
             Выйти на всех устройствах

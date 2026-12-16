@@ -890,10 +890,6 @@ a.primary:hover {
   color: var(--accent);
   font-size: 10px;
 }
-.visit-meta .visit-open {
-  margin-left: auto;
-  font-size: 11px;
-}
 .districts {
   padding: 24px;
   margin-top: 25px;
@@ -2473,7 +2469,7 @@ summary {
   aspect-ratio: 1200/630;
   display: block;
   overflow: hidden;
-  touch-action: pan-y;
+  touch-action: none;
   color: var(--text);
 }
 .russia-map.is-zoomed {
@@ -3469,5 +3465,305 @@ details[open] > .photo-picker {
   *::backdrop {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Diary editorial cards and the memory writer. */
+.visit-card {
+  border: 1px solid rgba(180, 221, 137, 0.12);
+  border-radius: 20px;
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.035), transparent 46%),
+    var(--panel);
+  box-shadow: 0 18px 50px rgba(0, 12, 14, 0.16);
+}
+.visit-card:hover {
+  border-color: rgba(180, 221, 137, 0.38);
+  box-shadow: 0 25px 65px rgba(0, 12, 14, 0.3);
+}
+.visit-media {
+  position: relative;
+  overflow: hidden;
+  background: #17383b;
+}
+.visit-cover-wrap {
+  position: relative;
+  height: 224px;
+  overflow: hidden;
+}
+.visit-cover {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 500ms cubic-bezier(0.22, 0.8, 0.3, 1), filter 500ms ease;
+}
+.visit-card:hover .visit-cover {
+  transform: scale(1.045);
+  filter: saturate(1.08);
+}
+.visit-media-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 17, 18, 0.06) 34%, rgba(4, 17, 18, 0.64));
+  pointer-events: none;
+}
+.visit-photo-count {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  padding: 5px 9px;
+  border: 1px solid rgba(237, 244, 233, 0.24);
+  border-radius: 999px;
+  background: rgba(7, 30, 35, 0.62);
+  color: var(--text);
+  font-size: 10px;
+  line-height: 1;
+  backdrop-filter: blur(8px);
+}
+.visit-thumb-rail {
+  position: absolute;
+  left: 14px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.visit-thumb-rail img,
+.visit-thumb-rail .image-placeholder {
+  width: 27px;
+  height: 27px;
+  display: block;
+  object-fit: cover;
+  border: 2px solid rgba(237, 244, 233, 0.8);
+  border-radius: 7px;
+  background: var(--panel-raised);
+}
+.visit-thumb-rail span {
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 700;
+}
+.visit-media > .no-photo {
+  height: 224px;
+  display: flex;
+  background:
+    radial-gradient(circle at 70% 15%, rgba(180, 221, 137, 0.22), transparent 28%),
+    linear-gradient(145deg, #274e4d, #142f35 64%, #0c242a);
+  color: var(--accent);
+}
+.visit-media > .no-photo span {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+.visit-copy {
+  padding: 20px 21px 18px;
+}
+.visit-eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.visit-location {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.visit-location svg {
+  stroke-width: 1.8;
+}
+.visit-card .title-button {
+  width: 100%;
+  margin: 11px 0 8px;
+}
+.visit-card .title-button h3 {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.16;
+  letter-spacing: -0.5px;
+}
+.visit-card .title-button:hover h3 {
+  color: var(--accent);
+}
+.visit-card .line-clamp {
+  min-height: 0;
+  margin-top: 4px;
+  color: #b6c8c0;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.visit-card .visit-meta {
+  margin-top: 18px;
+  padding-top: 13px;
+  border-top-color: rgba(180, 221, 137, 0.14);
+}
+.visit-card .visit-meta > span {
+  color: var(--accent);
+  font-size: 11px;
+}
+.visit-card .visit-meta .icon-button {
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(180, 221, 137, 0.2);
+  border-radius: 9px;
+  color: var(--muted);
+}
+.visit-card .visit-meta .icon-button:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+.visit-detail-meta {
+  color: var(--accent) !important;
+  font-size: 11px !important;
+}
+.visit-detail-memory {
+  padding: 18px 20px;
+  border-left: 2px solid var(--accent);
+  border-radius: 0 12px 12px 0;
+  background: rgba(180, 221, 137, 0.045);
+  color: var(--text);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 18px !important;
+  line-height: 1.65;
+}
+.visit-detail-photos {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.visit-detail-photos > img,
+.visit-detail-photos > .image-placeholder {
+  min-height: 170px;
+  max-height: 320px;
+  object-fit: cover;
+  border-radius: 13px;
+  background: var(--panel-raised);
+}
+.memory-editor-field {
+  gap: 9px;
+}
+.memory-editor-label,
+.editor-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.memory-editor-label small,
+.editor-count {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.memory-editor {
+  min-height: 172px;
+  resize: vertical;
+  padding: 17px 18px;
+  border-color: rgba(180, 221, 137, 0.24) !important;
+  border-radius: 14px !important;
+  background:
+    linear-gradient(135deg, rgba(180, 221, 137, 0.045), transparent 52%),
+    var(--input);
+  color: var(--text);
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 17px;
+  line-height: 1.65;
+  letter-spacing: 0.01em;
+}
+.memory-editor::placeholder {
+  color: #75908a;
+  opacity: 1;
+}
+.memory-editor:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px rgba(180, 221, 137, 0.12);
+}
+.memory-editor-hint {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.editor-photos {
+  padding-top: 4px;
+}
+.editor-section-heading {
+  align-items: flex-start;
+  margin-bottom: 12px;
+}
+.editor-section-heading h3 {
+  font-size: 16px;
+}
+.editor-section-heading p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.editor-count {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.editor-photos .photo-picker {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin: 0 0 13px;
+}
+.editor-photos .photo-picker > div,
+.editor-photos .photo-picker > button {
+  width: auto;
+  height: 106px;
+  border: 1px solid rgba(180, 221, 137, 0.14);
+  border-radius: 12px;
+  background: var(--panel-raised);
+}
+.editor-photos .photo-picker .icon-button {
+  width: 27px;
+  height: 27px;
+  border: 0;
+  border-radius: 8px;
+}
+.editor-photos .upload-button {
+  width: 100%;
+  min-height: 58px;
+  justify-content: center;
+  margin: 0 0 7px;
+  border-color: rgba(180, 221, 137, 0.32);
+  border-radius: 12px;
+  background: rgba(180, 221, 137, 0.035);
+}
+.editor-photos details {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.editor-photos details summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 11px;
+}
+.editor-photos details .photo-picker {
+  margin-top: 12px;
+}
+@media (max-width: 600px) {
+  .visit-cover-wrap,
+  .visit-media > .no-photo {
+    height: 205px;
+  }
+  .visit-card .title-button h3 {
+    font-size: 22px;
+  }
+  .editor-photos .photo-picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .visit-cover {
+    transition: none;
   }
 }

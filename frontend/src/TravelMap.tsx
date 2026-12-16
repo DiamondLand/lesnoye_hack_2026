@@ -19,6 +19,13 @@ export const mapColors = {
   friend: '#73a6b0',
   common: '#b59ac7',
 };
+const regionAliases: Record<string, string> = {
+  'UA-43': 'RU-CR',
+  'UA-40': 'RU-SV',
+};
+export function normalizeRegionCode(code: string): string {
+  return regionAliases[code] || code;
+}
 interface RegionMapData {
   width: number;
   height: number;
@@ -130,6 +137,14 @@ export function RussiaMap({
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(
     null,
   );
+  const pointers = useRef(new Map<number, Point>());
+  const pinch = useRef<{
+    distance: number;
+    midpoint: Point;
+    zoom: number;
+    pan: Point;
+  } | null>(null);
+  const suppressTap = useRef(false);
   const generated = useMemo(() => {
     if (!geo.data) return null;
     const source = geo.data.projection;
@@ -141,7 +156,10 @@ export function RussiaMap({
       .translate(source.translate);
     return { projection, features: geo.data.regions };
   }, [geo.data]);
-  const names = useMemo(() => new Map(regions?.map((r) => [r.region_code, r.name])), [regions]);
+  const names = useMemo(
+    () => new Map(regions?.map((r) => [normalizeRegionCode(r.region_code), r.name])),
+    [regions],
+  );
   const routePoints = useMemo(() => {
     if (!route || !generated) return [];
     return markers
@@ -158,6 +176,24 @@ export function RussiaMap({
   function changeZoom(next: number) {
     setZoom(Math.min(6, Math.max(1, next)));
     if (next <= 1) setPan({ x: 0, y: 0 });
+  }
+  function clampPan(x: number, y: number, scale: number) {
+    return {
+      x: Math.max((-WIDTH * (scale - 1)) / 2, Math.min((WIDTH * (scale - 1)) / 2, x)),
+      y: Math.max((-HEIGHT * (scale - 1)) / 2, Math.min((HEIGHT * (scale - 1)) / 2, y)),
+    };
+  }
+  function startPinch() {
+    const [first, second] = [...pointers.current.values()];
+    if (!first || !second) return;
+    pinch.current = {
+      distance: Math.hypot(second[0] - first[0], second[1] - first[1]),
+      midpoint: [(first[0] + second[0]) / 2, (first[1] + second[1]) / 2],
+      zoom,
+      pan: [pan.x, pan.y],
+    };
+    drag.current = null;
+    suppressTap.current = true;
   }
   return (
     <div className="russia-map-wrap">
@@ -195,36 +231,77 @@ export function RussiaMap({
         aria-label={label}
         role="group"
         onPointerDown={(e) => {
-          if (zoom <= 1) return;
-          drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
+          if (e.pointerType === 'touch') {
+            if (!pointers.current.size) suppressTap.current = false;
+            pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
+            if (pointers.current.size === 2) {
+              for (const id of pointers.current.keys()) e.currentTarget.setPointerCapture(id);
+              startPinch();
+            }
+            else if (pointers.current.size === 1 && zoom > 1)
+              drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
+            return;
+          }
+          suppressTap.current = false;
+          if (zoom > 1) drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
         }}
         onPointerMove={(e) => {
+          if (e.pointerType === 'touch' && pointers.current.has(e.pointerId)) {
+            pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
+            if (pointers.current.size >= 2 && pinch.current) {
+              const [first, second] = [...pointers.current.values()];
+              const initial = pinch.current;
+              const distance = Math.hypot(second[0] - first[0], second[1] - first[1]);
+              const midpoint: Point = [(first[0] + second[0]) / 2, (first[1] + second[1]) / 2];
+              const rect = e.currentTarget.getBoundingClientRect();
+              const ratio = WIDTH / rect.width;
+              const center: Point = [rect.left + rect.width / 2, rect.top + rect.height / 2];
+              const nextZoom = Math.min(6, Math.max(1, initial.zoom * distance / Math.max(1, initial.distance)));
+              const scale = nextZoom / initial.zoom;
+              const nextPan = clampPan(
+                initial.pan[0] * scale + (midpoint[0] - initial.midpoint[0]) * ratio +
+                  (initial.midpoint[0] - center[0]) * ratio * (1 - scale),
+                initial.pan[1] * scale + (midpoint[1] - initial.midpoint[1]) * ratio +
+                  (initial.midpoint[1] - center[1]) * ratio * (1 - scale),
+                nextZoom,
+              );
+              setZoom(nextZoom);
+              setPan(nextPan);
+              return;
+            }
+          }
           if (!drag.current) return;
           const ratio = WIDTH / e.currentTarget.getBoundingClientRect().width;
           const dx = e.clientX - drag.current.x,
             dy = e.clientY - drag.current.y;
           if (Math.abs(dx) + Math.abs(dy) > 4 && !drag.current.moved) {
             drag.current.moved = true;
+            suppressTap.current = true;
             e.currentTarget.setPointerCapture(e.pointerId);
           }
-          setPan({
-            x: Math.max(
-              (-WIDTH * (zoom - 1)) / 2,
-              Math.min((WIDTH * (zoom - 1)) / 2, drag.current.px + dx * ratio),
-            ),
-            y: Math.max(
-              (-HEIGHT * (zoom - 1)) / 2,
-              Math.min((HEIGHT * (zoom - 1)) / 2, drag.current.py + dy * ratio),
-            ),
-          });
+          setPan(clampPan(drag.current.px + dx * ratio, drag.current.py + dy * ratio, zoom));
         }}
-        onPointerUp={() => {
-          setTimeout(() => {
-            drag.current = null;
-          }, 0);
+        onPointerUp={(e) => {
+          if (e.pointerType === 'touch') {
+            pointers.current.delete(e.pointerId);
+            pinch.current = null;
+            if (pointers.current.size === 1) {
+              const [x, y] = pointers.current.values().next().value as Point;
+              drag.current = zoom > 1 ? { x, y, px: pan.x, py: pan.y, moved: true } : null;
+            }
+          }
+          if (!pointers.current.size) setTimeout(() => { drag.current = null; }, 0);
         }}
-        onPointerCancel={() => {
+        onPointerCancel={(e) => {
+          pointers.current.delete(e.pointerId);
+          pinch.current = null;
           drag.current = null;
+        }}
+        onClickCapture={(e) => {
+          if (suppressTap.current) {
+            e.preventDefault();
+            e.stopPropagation();
+          }
         }}
       >
         <title>{label}</title>
@@ -246,33 +323,37 @@ export function RussiaMap({
           <g
             transform={`translate(${WIDTH / 2 + pan.x} ${HEIGHT / 2 + pan.y}) scale(${zoom}) translate(${-WIDTH / 2} ${-HEIGHT / 2})`}
           >
-            {generated?.features.map((f) => (
-              <path
+            {generated?.features.map((f) => {
+              const regionId = normalizeRegionCode(f.id);
+              const regionName = names.get(regionId) || regionId;
+              return (
+                <path
                 key={f.id}
                 d={f.d}
-                fill={colors?.[f.id] || mapColors.empty}
+                fill={colors?.[regionId] || mapColors.empty}
                 className="map-region"
                 strokeWidth={0.9 / zoom}
                 tabIndex={onRegion ? 0 : undefined}
                 role={onRegion ? 'button' : undefined}
-                aria-label={names.get(f.id) || f.id}
-                onMouseEnter={() => setHover(names.get(f.id) || f.id)}
+                aria-label={regionName}
+                onMouseEnter={() => setHover(regionName)}
                 onMouseLeave={() => setHover('')}
-                onFocus={() => setHover(names.get(f.id) || f.id)}
+                onFocus={() => setHover(regionName)}
                 onBlur={() => setHover('')}
                 onClick={() => {
-                  if (!drag.current?.moved) onRegion?.(f.id);
+                  if (!drag.current?.moved) onRegion?.(regionId);
                 }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    onRegion?.(f.id);
+                    onRegion?.(regionId);
                   }
                 }}
               >
-                <title>{names.get(f.id) || f.id}</title>
+                <title>{regionName}</title>
               </path>
-            ))}
+              );
+            })}
             {routePath && (
               <g clipPath={`url(#${routeClipId})`}>
                 <path
@@ -385,30 +466,34 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
     const source = route || data.data.timeline;
     const cityCounts = new Map<string, number>();
     for (const region of data.data.regions) {
+      const regionCode = normalizeRegionCode(region.region_code);
       const cities = new Set(
         source
-          .filter((p) => p.region_code === region.region_code)
+          .filter((p) => normalizeRegionCode(p.region_code) === regionCode)
           .map((p) => p.city_id || (p.kind === 'city' ? p.place_id : null))
           .filter(Boolean),
       );
-      cityCounts.set(region.region_code, cities.size);
+      cityCounts.set(regionCode, cities.size);
     }
     const max = Math.max(1, ...cityCounts.values());
     for (const region of data.data.regions) {
-      const count = cityCounts.get(region.region_code) || 0;
+      const regionCode = normalizeRegionCode(region.region_code);
+      const count = cityCounts.get(regionCode) || 0;
       if (!count) {
-        result[region.region_code] = mapColors.empty;
+        result[regionCode] = mapColors.empty;
         continue;
       }
       const alpha = 0.25 + 0.75 * (count / max);
-      result[region.region_code] = `rgba(98, 184, 120, ${alpha.toFixed(2)})`;
+      result[regionCode] = `rgba(98, 184, 120, ${alpha.toFixed(2)})`;
     }
     return result;
   }, [data.data, route]);
   if (data.isPending) return <Loading />;
   if (data.error) return <Failure error={data.error} retry={() => void data.refetch()} />;
   const markers = route || data.data.timeline;
-  const region = data.data.regions.find((r) => r.region_code === selected);
+  const region = data.data.regions.find(
+    (r) => normalizeRegionCode(r.region_code) === selected,
+  );
   const visitedCities = new Set(
     markers.map((p) => p.city_id || (p.kind === 'city' ? p.place_id : null)).filter(Boolean),
   );

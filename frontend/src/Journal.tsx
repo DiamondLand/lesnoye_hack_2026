@@ -40,20 +40,42 @@ export function VisitCard({
         }
       }}
     >
-      {visit.photo_ids.length ? (
-        <ProtectedImage
-          className="visit-cover"
-          path={`/photos/${visit.photo_ids[0]}`}
-          alt={visit.name}
-        />
-      ) : (
-        <div className="visit-cover no-photo">
-          <MapPin size={35} />
-          <span>{visit.region_code}</span>
-        </div>
-      )}
+      <div className="visit-media">
+        {visit.photo_ids.length ? (
+          <div className="visit-cover-wrap">
+            <ProtectedImage
+              className="visit-cover"
+              path={`/photos/${visit.photo_ids[0]}`}
+              alt={visit.name}
+            />
+            <span className="visit-media-shade" aria-hidden="true" />
+            <span className="visit-photo-count">
+              {visit.photo_ids.length} {visit.photo_ids.length === 1 ? 'фото' : 'фото'}
+            </span>
+          </div>
+        ) : (
+          <div className="visit-cover no-photo">
+            <MapPin size={35} />
+            <span>Локация без фото</span>
+          </div>
+        )}
+        {visit.photo_ids.length > 1 && (
+          <div className="visit-thumb-rail" aria-hidden="true">
+            {visit.photo_ids.slice(1, 4).map((id) => (
+              <ProtectedImage key={id} path={`/photos/${id}`} alt="" />
+            ))}
+            {visit.photo_ids.length > 4 && <span>+{visit.photo_ids.length - 4}</span>}
+          </div>
+        )}
+      </div>
       <div className="visit-copy">
-        <time dateTime={visit.visited_on}>{date(visit.visited_on)}</time>
+        <div className="visit-eyebrow">
+          <time dateTime={visit.visited_on}>{date(visit.visited_on)}</time>
+          <span className="visit-location">
+            <MapPin size={13} />
+            {visit.region_code}
+          </span>
+        </div>
         <button
           className="title-button"
           onClick={(event) => {
@@ -75,18 +97,6 @@ export function VisitCard({
               visit.emotions[0] || 'В вашей истории'
             )}
           </span>
-          {onOpen && (
-            <button
-              className="text-button visit-open"
-              onClick={(event) => {
-                event.stopPropagation();
-                onOpen(visit);
-              }}
-              aria-label={`Открыть запись ${visit.name}`}
-            >
-              Открыть
-            </button>
-          )}
           <button
             className="icon-button"
             aria-label={`Редактировать ${visit.name}`}
@@ -115,18 +125,18 @@ export function VisitDetails({
   const notice = useNotice();
   return (
     <Modal title={visit.name} onClose={onClose}>
-      <div className="form-stack">
-        <p className="muted">
+      <div className="form-stack visit-detail">
+        <p className="visit-detail-meta">
           {date(visit.visited_on)} · {visit.region_code}
         </p>
-        <p className="memory">{visit.memory || 'Воспоминание пока без заметки.'}</p>
+        <p className="memory visit-detail-memory">{visit.memory || 'Воспоминание пока без заметки.'}</p>
         <div className="chips">
           {visit.emotions.map((e) => (
             <span key={e}>{e}</span>
           ))}
           {visit.rating && <span>★ {visit.rating} из 5</span>}
         </div>
-        <div className="photo-grid">
+        <div className="photo-grid visit-detail-photos">
           {visit.photo_ids.map((id) => (
             <ProtectedImage key={id} path={`/photos/${id}`} alt={visit.name} />
           ))}
@@ -137,17 +147,12 @@ export function VisitDetails({
             className="button danger"
             disabled={action.busy}
             onClick={() => {
-              if (
-                window.confirm(
-                  'Удалить воспоминание? Отметка исчезнет с карты, фотографии останутся в альбоме.',
-                )
-              )
-                void action.run(async () => {
-                  await api(`/visits/${visit.id}`, { method: 'DELETE' });
-                  void refresh();
-                  notice('Воспоминание удалено');
-                  onClose();
-                });
+              void action.run(async () => {
+                await api(`/visits/${visit.id}`, { method: 'DELETE' });
+                void refresh();
+                notice('Воспоминание удалено');
+                onClose();
+              });
             }}
           >
             <Trash2 size={16} />
@@ -596,12 +601,11 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
                     title="Убрать из маршрута"
                     disabled={routeAction.busy}
                     onClick={() => {
-                      if (window.confirm(`Убрать «${v.name}» из маршрута?`))
-                        void routeAction.run(async () => {
-                          await api(`/visits/${v.id}`, { method: 'DELETE' });
-                          void refresh();
-                          notice('Локация убрана из маршрута');
-                        });
+                      void routeAction.run(async () => {
+                        await api(`/visits/${v.id}`, { method: 'DELETE' });
+                        void refresh();
+                        notice('Локация убрана из маршрута');
+                      });
                     }}
                   >
                     <Trash2 size={16} />
@@ -628,17 +632,12 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
         className="text-button danger-text"
         disabled={action.busy}
         onClick={() => {
-          if (
-            window.confirm(
-              'Удалить путешествие? Запланированные локации маршрута исчезнут, а записи дневника и фотографии сохранятся.',
-            )
-          )
-            void action.run(async () => {
-              await api(`/trips/${t.id}`, { method: 'DELETE' });
-              void refresh();
-              notice('Путешествие удалено, воспоминания сохранены');
-              navigate('/trips');
-            });
+          void action.run(async () => {
+            await api(`/trips/${t.id}`, { method: 'DELETE' });
+            void refresh();
+            notice('Путешествие удалено, воспоминания сохранены');
+            navigate('/trips');
+          });
         }}
       >
         Удалить путешествие
