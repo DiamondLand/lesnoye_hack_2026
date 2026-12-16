@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { MapPin, Upload, X } from 'lucide-react';
 import { api, send, today, useAll, refresh } from './api';
-import type { Place, Photo, Trip, Visit } from './types';
+import type { Place, Photo, Visit } from './types';
 import { PlaceSearch } from './PlaceSearch';
 import { Select } from './Select';
 import { Failure, Modal, ProtectedImage, useAction, useNotice } from './ui';
@@ -37,11 +37,9 @@ export function VisitEditor({
   const [memory, setMemory] = useState(v?.memory || '');
   const [rating, setRating] = useState(v?.rating || 0);
   const [emotions, setEmotions] = useState(v?.emotions.join(', ') || '');
-  const [tripId, setTripId] = useState(String(v?.trip_id || seed.tripId || ''));
   const [photos, setPhotos] = useState<number[]>(
     v?.photo_ids || (seed.photo ? [seed.photo.id] : []),
   );
-  const trips = useAll<Trip>('/trips');
   const drafts = useAll<Photo>('/photos?drafts=true', 100);
   const { busy, error, run } = useAction();
   const upload = useAction();
@@ -91,9 +89,7 @@ export function VisitEditor({
                 `/visits${v ? `/${v.id}` : ''}`,
                 {
                   location,
-                  trip_id: Number(tripId),
-                  ...(seed.position !== undefined && !v ? { position: seed.position } : {}),
-                  ...(v ? {} : { planned: true }),
+                  ...(!v && { trip_id: seed.tripId, position: seed.position, planned: true }),
                 },
                 v ? 'PATCH' : 'POST',
               );
@@ -116,7 +112,6 @@ export function VisitEditor({
                 memory: memory || null,
                 rating: rating || null,
                 emotions: emotionList,
-                trip_id: tripId ? Number(tripId) : null,
                 photo_ids: photos,
               },
               v ? 'PATCH' : 'POST',
@@ -238,24 +233,16 @@ export function VisitEditor({
         )}
         {!planning && (
           <>
-            <div className="form-row">
-              <label>
-                Дата посещения
-                <input
-                  type="date"
-                  required
-                  max={today()}
-                  value={day}
-                  onChange={(e) => setDay(e.target.value)}
-                />
-              </label>
-              <label>
-                Путешествие
-                <Select label="Путешествие" value={tripId} onChange={setTripId}
-                  options={[{ value: '', label: 'Отдельное воспоминание' },
-                    ...(trips.data || []).map((t) => ({ value: String(t.id), label: t.title }))]} />
-              </label>
-            </div>
+            <label>
+              Дата посещения
+              <input
+                type="date"
+                required
+                max={today()}
+                value={day}
+                onChange={(e) => setDay(e.target.value)}
+              />
+            </label>
             <label className="memory-editor-field">
               <span className="memory-editor-label">
                 <span>Что запомнилось</span>

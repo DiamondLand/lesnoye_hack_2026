@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useId } from 'react';
+import { useEffect, useMemo, useRef, useState, useId } from 'react';
 import type { CSSProperties } from 'react';
 import { geoConicConformal } from 'd3-geo';
 import { LocateFixed, MapPin, Minus, Plus, X } from 'lucide-react';
@@ -360,7 +360,21 @@ export function RussiaMap({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [hover, setHover] = useState('');
-  const [active, setActive] = useState<MapMarker | null>(null);
+  const [activeKey, setActiveKey] = useState<string | null>(null);
+  const visibleMarkers = useMemo(() => {
+    const points = new Map<string, MapMarker>();
+    markers.forEach((place, index) => {
+      const key = route && !routeLine
+        ? `stop:${place.id ?? index}`
+        : place.place_id || `${place.latitude},${place.longitude}`;
+      points.set(key, place);
+    });
+    return points;
+  }, [markers, route, routeLine]);
+  const active = activeKey ? visibleMarkers.get(activeKey) : undefined;
+  useEffect(() => {
+    if (activeKey && !active) setActiveKey(null);
+  }, [activeKey, active]);
   const gridId = useId();
   const clipId = useId();
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(
@@ -402,9 +416,6 @@ export function RussiaMap({
   }, [generated, markers, route, routeLine, routeMask]);
   if (geo.isPending) return <Loading />;
   if (geo.error) return <Failure error={geo.error} retry={() => void geo.refetch()} />;
-  const unique = [
-    ...new Map(markers.map((p) => [p.place_id || `${p.latitude},${p.longitude}`, p])).values(),
-  ];
   const routeStops = route && !routeLine ? markers.map((place, index) => ({
     place,
     index,
@@ -635,24 +646,24 @@ export function RussiaMap({
                   fill="#e6c384" stroke="#0a0d17" strokeWidth={1 / zoom} />
               </g>;
             })}
-            {(route && !routeLine ? markers : unique).map((p, index) => {
+            {[...visibleMarkers].map(([key, p], index) => {
               const xy = generated!.projection([p.longitude, p.latitude]);
               if (!xy) return null;
               return (
                 <g
                   className="map-marker"
-                  key={route && !routeLine ? `${p.id ?? index}-${index}` : p.place_id || `${p.latitude},${p.longitude}`}
+                  key={key}
                   transform={`translate(${xy[0]},${xy[1]})`}
                   role="button"
                   tabIndex={0}
                   aria-label={route && !routeLine ? `${index + 1}. ${p.name}` : p.name}
                   onClick={() => {
-                    if (!drag.current?.moved) setActive(p);
+                    if (!drag.current?.moved) setActiveKey(key);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      setActive(p);
+                      setActiveKey(key);
                     }
                   }}
                 >
@@ -680,7 +691,7 @@ export function RussiaMap({
           <button
             className="icon-button"
             aria-label="Закрыть локацию"
-            onClick={() => setActive(null)}
+            onClick={() => setActiveKey(null)}
           >
             <X size={15} />
           </button>
@@ -691,7 +702,7 @@ export function RussiaMap({
               className="text-button"
               onClick={() => {
                 onPlace(active);
-                setActive(null);
+                setActiveKey(null);
               }}
             >
               {route ? 'Добавить в маршрут' : 'Добавить посещение'}

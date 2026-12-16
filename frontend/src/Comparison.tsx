@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Check, Copy, MapPin, Users } from 'lucide-react';
-import { api, useApi } from './api';
+import { api, ApiError, useApi } from './api';
 import type { MapData, Place, User } from './types';
 import type { AddVisit } from './Journal';
 import { Empty, Failure, Loading, useNotice } from './ui';
@@ -34,8 +34,19 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
   const notice = useNotice();
   const result = useQuery({
     queryKey: ['comparison', friendId],
-    queryFn: ({ signal }) => api<ComparisonData>(`/map/compare?friend_id=${friendId}`, { signal }),
+    queryFn: ({ signal }) =>
+      api<ComparisonData>(`/map/compare?friend_id=${friendId}`, { signal, cache: 'no-cache' }),
     enabled: !!friendId,
+    staleTime: 0,
+    gcTime: 0,
+    refetchInterval: ({ state }) => {
+      const { error } = state;
+      if (error instanceof ApiError && [401, 403, 404, 422].includes(error.status)) return false;
+      return error ? 10_000 : 3_000;
+    },
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
     retry: false,
   });
   const map = useApi<MapData>('/map');
@@ -99,7 +110,9 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              setFriendId(Number(input));
+              const nextId = Number(input);
+              if (nextId === friendId) void result.refetch({ cancelRefetch: false });
+              else setFriendId(nextId);
             }}
           >
             <label>
@@ -113,7 +126,7 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
                 placeholder="Например, 42"
               />
             </label>
-            <button className="button primary" disabled={result.isFetching}>
+            <button className="button primary" disabled={result.isLoading && Number(input) === friendId}>
               Сравнить карты
             </button>
           </form>
@@ -125,10 +138,12 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
           {copyError && <Failure error={copyError} />}
         </div>
       </section>
-      {result.isFetching ? (
+      {result.isLoading ? (
         <Loading />
       ) : result.error ? (
         <Failure error={result.error} retry={() => void result.refetch()} />
+      ) : result.isPaused && !data ? (
+        <p role="status">Сравнение загрузится, когда появится связь</p>
       ) : data ? (
         <>
           <div className="comparison-score">
@@ -178,6 +193,7 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
               </div>
             </div>
             <RussiaMap
+              key={friendId}
               label="Сравнение карт путешествий"
               regions={map.data?.regions}
               colors={colors}

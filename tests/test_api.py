@@ -356,11 +356,13 @@ class TravelTest(unittest.TestCase):
         friend = self.register("compare_friend")
         friend_id = friend["user"]["id"]
         path = f"/map/compare?friend_id={friend_id}"
+
         def visit(name, day, expected=201):
             city = self.call("GET", "/places", params={"q": name, "kind": "city"})[0]
-            self.call("POST", "/visits", expected, json={
+            return self.call("POST", "/visits", expected, json={
                 "location": {"place_id": city["place_id"]}, "visited_on": day,
             })
+
         visit("Суздаль", "2024-01-01")
         self.use(me)
         visit("Суздаль", "2024-01-01")
@@ -376,10 +378,30 @@ class TravelTest(unittest.TestCase):
         self.assertEqual(len(result["only_me"]), 1)
         self.assertEqual(result["only_friend"], [])
         self.call("GET", f"/map/compare?friend_id={me['user']['id']}", 422)
+
+        original = self.client.get(API + path)
+        self.assertIn("private", original.headers["cache-control"])
+        self.assertIn("Authorization", original.headers["vary"])
+        headers = {"If-None-Match": original.headers["etag"]}
+        unchanged = self.client.get(API + path, headers=headers)
+        self.assertEqual(unchanged.status_code, 304)
+        self.assertFalse(unchanged.content)
+
+        self.use(friend)
+        added = visit("Казань", "2024-04-01")
+        self.use(me)
+        changed = self.call("GET", path, headers=headers)
+        self.assertEqual(changed["winner"], "tie")
+        self.assertEqual(len(changed["common_cities"]), 2)
+
+        self.use(friend)
+        self.call("DELETE", f"/visits/{added['id']}", 204)
+        self.use(me)
+        self.assertEqual(self.call("GET", path), result)
         self.use(friend)
         self.call("PATCH", "/settings", json={"private_profile": True})
         self.use(me)
-        self.call("GET", path, 404)
+        self.call("GET", path, 404, headers=headers)
 
     def test_password_reset_and_logout(self):
         session = self.register("password_user")

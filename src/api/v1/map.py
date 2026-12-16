@@ -1,7 +1,8 @@
 from datetime import date
+from hashlib import sha256
 from typing import Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Header, Query, Response
 from fastapi.responses import FileResponse
 
 from src.schema.progress_schema import (
@@ -120,5 +121,16 @@ async def collections(user: CurrentUser):
 @router.get(
     "/map/compare", response_model=ComparisonSchema, summary="Сравнение карт путешественников"
 )
-async def compare_maps(user: CurrentUser, friend_id: int = Query(..., gt=0)):
-    return await ComparisonService.compare(user, friend_id)
+async def compare_maps(
+    user: CurrentUser,
+    friend_id: int = Query(..., gt=0),
+    if_none_match: str | None = Header(None),
+):
+    # Проверяем доступ при каждом запросе, даже когда у браузера уже есть карта.
+    comparison = await ComparisonService.compare(user, friend_id)
+    body = ComparisonSchema.model_validate(comparison).model_dump_json().encode()
+    etag = f'W/"{sha256(body).hexdigest()}"'
+    headers = {"Cache-Control": "private, no-cache", "Vary": "Authorization", "ETag": etag}
+    if if_none_match == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=body, media_type="application/json", headers=headers)
