@@ -15,7 +15,13 @@ interface TelegramLoginResult {
 
 interface TelegramLoginApi {
   auth: (
-    options: { client_id: number; scope: string[]; lang?: string; origin?: string },
+    options: {
+      client_id: number;
+      scope: string[];
+      lang?: string;
+      origin?: string;
+      redirect_uri?: string;
+    },
     callback: (result: TelegramLoginResult) => void,
   ) => void;
 }
@@ -80,6 +86,7 @@ export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
         scope: ['openid', 'profile'],
         lang: 'ru',
         origin: window.location.origin,
+        redirect_uri: window.location.origin,
       },
       (result) => {
       if (result.id_token) onCredential({ id_token: result.id_token });
