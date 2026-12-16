@@ -57,6 +57,13 @@ class TelegramSchema(InputSchema):
         return self
 
 
+class TelegramOAuthSchema(InputSchema):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4096)]
+    redirect_uri: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)
+    ]
+
+
 class RegisterSchema(CodeSchema):
     password: Password | None = None
     telegram: TelegramSchema | None = None

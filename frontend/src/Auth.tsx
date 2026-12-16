@@ -40,7 +40,8 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
   }
   function continueWithTelegram(credential: TelegramCredential) {
     void run(async () => {
-      await login(await send<Session>('/auth/telegram', credential));
+      const path = 'oauth_code' in credential ? '/auth/telegram/oauth' : '/auth/telegram';
+      await login(await send<Session>(path, credential));
     });
   }
   return (

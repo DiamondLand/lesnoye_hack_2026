@@ -1,39 +1,25 @@
 import { useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
 
-export type TelegramCredential = { init_data: string } | { id_token: string };
+export type TelegramCredential =
+  | { init_data: string }
+  | { oauth_code: string; redirect_uri: string };
 
 export interface TelegramConfig {
   enabled: boolean;
   client_id: string | null;
 }
 
-interface TelegramLoginResult {
-  id_token?: string;
-  error?: string;
-}
-
-interface TelegramLoginApi {
-  auth: (
-    options: {
-      client_id: number;
-      scope: string[];
-      lang?: string;
-      origin?: string;
-      redirect_uri?: string;
-    },
-    callback: (result: TelegramLoginResult) => void,
-  ) => void;
-}
-
 declare global {
   interface Window {
     Telegram?: {
       WebApp?: { initData?: string; ready: () => void; expand: () => void };
-      Login?: TelegramLoginApi;
     };
   }
 }
+
+const CALLBACK_PATH = '/telegram-callback.html';
+const PENDING_KEY = 'byl.telegram.oauth';
 
 export function getTelegramMiniAppData(): string | null {
   const webApp = window.Telegram?.WebApp;
@@ -50,27 +36,32 @@ type Props = {
   onCredential: (credential: TelegramCredential) => void;
 };
 
-/** Official Telegram Login OIDC button, with Mini App initData support. */
+function randomState() {
+  const bytes = new Uint8Array(24);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Browser OAuth and Telegram Mini App login share one button but use separate proofs. */
 export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
-  const [sdkReady, setSdkReady] = useState(Boolean(window.Telegram?.Login));
   const miniApp = getTelegramMiniAppData();
+  const [busy, setBusy] = useState(false);
+  const configured = Boolean(config?.client_id);
 
   useEffect(() => {
-    if (miniApp || sdkReady || !config?.client_id) return;
-    const existing = document.querySelector<HTMLScriptElement>('script[data-telegram-login]');
-    if (existing) {
-      existing.addEventListener('load', () => setSdkReady(Boolean(window.Telegram?.Login)), {
-        once: true,
-      });
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://oauth.telegram.org/js/telegram-login.js';
-    script.async = true;
-    script.dataset.telegramLogin = 'true';
-    script.onload = () => setSdkReady(Boolean(window.Telegram?.Login));
-    document.head.appendChild(script);
-  }, [config?.client_id, miniApp, sdkReady]);
+    const receive = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin || event.data?.type !== 'telegram-oauth') return;
+      const pending = sessionStorage.getItem(PENDING_KEY);
+      sessionStorage.removeItem(PENDING_KEY);
+      setBusy(false);
+      if (!pending) return;
+      const expected = JSON.parse(pending) as { state: string; redirectUri: string };
+      if (event.data.state !== expected.state || !event.data.code) return;
+      onCredential({ oauth_code: event.data.code, redirect_uri: expected.redirectUri });
+    };
+    window.addEventListener('message', receive);
+    return () => window.removeEventListener('message', receive);
+  }, [onCredential]);
 
   const open = () => {
     if (miniApp) {
@@ -78,38 +69,38 @@ export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
       return;
     }
     const clientId = Number(config?.client_id);
-    const login = window.Telegram?.Login;
-    if (!login || !Number.isSafeInteger(clientId) || clientId <= 0) return;
-    login.auth(
-      {
-        client_id: clientId,
-        scope: ['openid', 'profile'],
-        lang: 'ru',
-        origin: window.location.origin,
-        redirect_uri: window.location.origin,
-      },
-      (result) => {
-      if (result.id_token) onCredential({ id_token: result.id_token });
-      },
+    if (!Number.isSafeInteger(clientId) || clientId <= 0) return;
+    const state = randomState();
+    const redirectUri = `${window.location.origin}${CALLBACK_PATH}`;
+    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state, redirectUri }));
+    const params = new URLSearchParams({
+      client_id: String(clientId),
+      response_type: 'code',
+      redirect_uri: redirectUri,
+      scope: 'openid profile',
+      state,
+    });
+    const popup = window.open(
+      `https://oauth.telegram.org/auth?${params.toString()}`,
+      'telegram-oauth',
+      'popup,width=520,height=720',
     );
+    if (!popup) {
+      sessionStorage.removeItem(PENDING_KEY);
+      return;
+    }
+    setBusy(true);
   };
 
-  const configured = Boolean(config?.client_id);
   return (
     <button
       type="button"
       className="telegram-login-button"
-      disabled={disabled || (!miniApp && (!configured || !sdkReady))}
+      disabled={disabled || busy || (!miniApp && !configured)}
       onClick={open}
     >
       <Send size={17} />
-      {miniApp
-        ? 'Продолжить в Telegram'
-        : !configured
-          ? 'Войти через Telegram'
-          : sdkReady
-            ? 'Войти через Telegram'
-            : 'Загрузка Telegram…'}
+      {busy ? 'Ожидаем подтверждение…' : 'Войти через Telegram'}
     </button>
   );
 }

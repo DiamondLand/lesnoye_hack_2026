@@ -19,6 +19,7 @@ from src.schema.auth_schema import (
     PasswordChangeSchema,
     PasswordSchema,
     RegisterSchema,
+    TelegramOAuthSchema,
     TelegramSchema,
 )
 from src.service.mail_service import MailService
@@ -319,6 +320,18 @@ class AuthService:
                 if not user:
                     raise HTTPException(409, "Не удалось создать Telegram-профиль")
         return await _token_response(user, request)
+
+    @staticmethod
+    async def telegram_oauth(
+        schema: TelegramOAuthSchema, request: Request | None = None
+    ) -> dict:
+        id_token = await asyncio.to_thread(TelegramService.exchange_code, schema)
+        return await AuthService.telegram(TelegramSchema(id_token=id_token), request)
+
+    @staticmethod
+    async def link_telegram_oauth(user: UserORM, schema: TelegramOAuthSchema) -> UserORM:
+        id_token = await asyncio.to_thread(TelegramService.exchange_code, schema)
+        return await AuthService.link_telegram(user, TelegramSchema(id_token=id_token))
 
     @staticmethod
     async def link_telegram(user: UserORM, schema: TelegramSchema) -> UserORM:
