@@ -74,7 +74,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
         <aside className="panel achievement-preview">
           <div className="panel-heading">
             <h2>Достижения</h2>
-            <Link to="/achievements" aria-label="Все достижения">
+            <Link to="/progress" aria-label="Все достижения и коллекции">
               <ArrowRight size={19} />
             </Link>
           </div>
@@ -88,7 +88,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
                 .sort((a, b) => Number(b.unlocked) - Number(a.unlocked))
                 .slice(0, 4)
                 .map((a) => (
-                  <Link to="/achievements" className={a.unlocked ? '' : 'locked'} key={a.key}>
+                  <Link to="/progress" className={a.unlocked ? '' : 'locked'} key={a.key}>
                     <img src={`/assets/${badge[a.key]}.png`} alt="" />
                     <strong>{a.name}</strong>
                     <small>{a.unlocked ? 'Получено' : `${a.current} / ${a.target}`}</small>

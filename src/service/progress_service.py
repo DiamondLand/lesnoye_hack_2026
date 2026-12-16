@@ -26,14 +26,25 @@ class ProgressService:
     """Пересчитываем прогресс по актуальным записям дневника."""
 
     def __init__(self, visits: list[dict]):
-        self.visits = visits
+        self.visits = [
+            {
+                **visit,
+                "region_code": catalog.normalize_region_code(visit["region_code"]),
+                "place_id": (
+                    catalog.normalize_region_code(visit["place_id"])
+                    if visit["place_id"]
+                    else None
+                ),
+            }
+            for visit in visits
+        ]
         self.opened: dict[str, date] = {}
         self.regions = set()
         self.cities = set()
         self.landmarks = set()
         self.custom = set()
         self.activity = Counter()
-        for visit in visits:
+        for visit in self.visits:
             day = visit["visited_on"]
             self.activity[day.year] += 1
             self.regions.add(visit["region_code"])
@@ -135,7 +146,10 @@ class ProgressService:
 
     def passport(self) -> list[dict]:
         return [
-            {"place": catalog.places[place_id], "opened_on": day}
+            {
+                "place": catalog.places[catalog.normalize_region_code(place_id)],
+                "opened_on": day,
+            }
             for place_id, day in self.opened.items()
         ]
 

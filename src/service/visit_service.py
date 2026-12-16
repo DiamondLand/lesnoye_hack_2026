@@ -26,7 +26,17 @@ async def _serialize_visits(user_id: int, visits: list[VisitORM]) -> list[dict]:
 
     fields = VisitSchema.model_fields.keys() - {"photo_ids"}
     return [
-        {**{field: getattr(item, field) for field in fields}, "photo_ids": photo_ids[item.id]}
+        {
+            **{
+                field: (
+                    catalog.normalize_region_code(getattr(item, field))
+                    if field in {"region_code", "place_id"} and getattr(item, field)
+                    else getattr(item, field)
+                )
+                for field in fields
+            },
+            "photo_ids": photo_ids[item.id],
+        }
         for item in visits
     ]
 
@@ -52,6 +62,28 @@ async def _set_photos(visit: VisitORM, ids: list[int]) -> None:
         await photos.filter(id__in=ids).update(visit_id=visit.id)
 
 
+async def _ensure_unique_place(user_id: int, values: dict, exclude_id: int | None = None) -> None:
+    """One city/place opens one diary mark; repeat visits use the existing record."""
+    city_id = values.get("city_id")
+    place_id = values.get("place_id")
+    query = VisitORM.filter(user_id=user_id, is_deleted=False)
+    if exclude_id is not None:
+        query = query.exclude(id=exclude_id)
+    existing = None
+    if city_id:
+        existing = await query.filter(city_id=city_id).first()
+    elif place_id:
+        existing = await query.filter(place_id=place_id).first()
+    if existing:
+        place = catalog.places.get(city_id) if city_id else None
+        label = place.name if place else existing.name
+        scope = "городе" if city_id else "месте"
+        raise HTTPException(
+            status_code=409,
+            detail=f"Вы уже были в {scope} «{label}». Повторная отметка не нужна.",
+        )
+
+
 async def _values(user_id: int, schema: VisitUpdateSchema) -> dict:
     data = schema.model_dump(exclude_unset=True, exclude={"location", "photo_ids"})
     if schema.location:
@@ -71,7 +103,9 @@ class VisitService:
     @staticmethod
     async def create(user_id: int, schema: VisitCreateSchema) -> dict:
         async with in_transaction():
-            visit = await VisitORM.create(user_id=user_id, **await _values(user_id, schema))
+            values = await _values(user_id, schema)
+            await _ensure_unique_place(user_id, values)
+            visit = await VisitORM.create(user_id=user_id, **values)
             if schema.photo_ids:
                 await _set_photos(visit, schema.photo_ids)
             result = (await _serialize_visits(user_id, [visit]))[0]
@@ -120,6 +154,8 @@ class VisitService:
             )
             if not visit:
                 raise VisitNotFoundException
+            if schema.location:
+                await _ensure_unique_place(user_id, values, exclude_id=visit.id)
             for key, value in values.items():
                 setattr(visit, key, value)
             if schema.photo_ids is not None:

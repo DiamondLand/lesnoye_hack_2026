@@ -6,10 +6,8 @@ import { HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 
 import {
   Award,
   BookOpen,
-  Camera,
   Check,
   Compass,
-  Layers,
   Map,
   Menu,
   Plus,
@@ -22,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import { api, queryClient, setToken, token, useApi } from './api';
-import type { Session, Settings, User } from './types';
+import type { Session, Settings, User, Visit } from './types';
 import { Auth } from './Auth';
 import { Failure, Loading, NoticeContext, ProtectedImage } from './ui';
 import { PlaceSearch } from './PlaceSearch';
@@ -33,12 +31,13 @@ const Dashboard = lazy(() => import('./Dashboard').then((m) => ({ default: m.Das
 const Diary = lazy(() => import('./Journal').then((m) => ({ default: m.Diary })));
 const Trips = lazy(() => import('./Journal').then((m) => ({ default: m.Trips })));
 const TripPage = lazy(() => import('./Journal').then((m) => ({ default: m.TripPage })));
-const Achievements = lazy(() =>
-  import('./ProgressPages').then((m) => ({ default: m.Achievements })),
+const ProgressPage = lazy(() =>
+  import('./ProgressPages').then((m) => ({ default: m.ProgressPage })),
 );
-const Collections = lazy(() => import('./ProgressPages').then((m) => ({ default: m.Collections })));
-const Passport = lazy(() => import('./ProgressPages').then((m) => ({ default: m.Passport })));
-const Photos = lazy(() => import('./Photos').then((m) => ({ default: m.Photos })));
+const Passport = lazy(() => import('./Passport').then((m) => ({ default: m.Passport })));
+const StampCelebration = lazy(() =>
+  import('./StampCelebration').then((m) => ({ default: m.StampCelebration })),
+);
 const Profile = lazy(() => import('./Profile').then((m) => ({ default: m.Profile })));
 const Comparison = lazy(() => import('./Comparison').then((m) => ({ default: m.Comparison })));
 const navigation = [
@@ -55,28 +54,16 @@ const navigation = [
     subtitle: 'Большие дороги и маленькие открытия',
   },
   {
-    path: '/achievements',
-    title: 'Достижения',
+    path: '/progress',
+    title: 'Прогресс',
     icon: Award,
-    subtitle: 'Ваши открытия заслуживают награды',
-  },
-  {
-    path: '/collections',
-    title: 'Коллекции',
-    icon: Layers,
-    subtitle: 'Ещё один повод отправиться в путь',
+    subtitle: 'Достижения и коллекции вашей России',
   },
   {
     path: '/diary',
     title: 'Дневник',
     icon: BookOpen,
     subtitle: 'Сохраните то, что хочется помнить',
-  },
-  {
-    path: '/photos',
-    title: 'Фотографии',
-    icon: Camera,
-    subtitle: 'Те самые моменты, в одном месте',
   },
   { path: '/passport', title: 'Мой паспорт', icon: Shield, subtitle: 'География вашей истории' },
   {
@@ -171,6 +158,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
   const [seed, setSeed] = useState<VisitSeed | null>(null);
+  const [stampedVisit, setStampedVisit] = useState<Visit | null>(null);
   const [avatarVersion, setAvatarVersion] = useState(0);
   const nav = navigation.find((n) =>
     n.path === '/' ? location.pathname === '/' : location.pathname.startsWith(n.path),
@@ -312,10 +300,10 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
               <Route path="/diary" element={<Diary onAdd={onAdd} />} />
               <Route path="/trips" element={<Trips />} />
               <Route path="/trips/:id" element={<TripPage onAdd={onAdd} />} />
-              <Route path="/achievements" element={<Achievements />} />
-              <Route path="/collections" element={<Collections onAdd={onAdd} />} />
-              <Route path="/photos" element={<Photos onAdd={onAdd} />} />
-              <Route path="/passport" element={<Passport />} />
+              <Route path="/progress" element={<ProgressPage onAdd={onAdd} />} />
+              <Route path="/achievements" element={<ProgressPage onAdd={onAdd} />} />
+              <Route path="/collections" element={<ProgressPage onAdd={onAdd} />} />
+              <Route path="/passport" element={<Passport user={user.data} onAdd={onAdd} />} />
               <Route path="/compare" element={<Comparison user={user.data} onAdd={onAdd} />} />
               <Route
                 path="/profile"
@@ -330,7 +318,16 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
           </footer>
         </main>
       </div>
-      {seed && <VisitEditor seed={seed} onClose={() => setSeed(null)} />}
+      {seed && <VisitEditor seed={seed} onClose={() => setSeed(null)} onSaved={setStampedVisit} />}
+      {stampedVisit && (
+        <Suspense fallback={<Loading />}>
+          <StampCelebration
+            key={stampedVisit.id}
+            visit={stampedVisit}
+            onClose={() => setStampedVisit(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

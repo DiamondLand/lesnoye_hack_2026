@@ -10,7 +10,15 @@ export interface VisitSeed {
   photo?: Photo;
   tripId?: number;
 }
-export function VisitEditor({ seed = {}, onClose }: { seed?: VisitSeed; onClose: () => void }) {
+export function VisitEditor({
+  seed = {},
+  onClose,
+  onSaved,
+}: {
+  seed?: VisitSeed;
+  onClose: () => void;
+  onSaved: (visit: Visit) => void;
+}) {
   const v = seed.visit;
   const suggested = seed.photo?.suggestion;
   const initial = seed.place || v || suggested?.landmark || suggested?.city;
@@ -61,7 +69,7 @@ export function VisitEditor({ seed = {}, onClose }: { seed?: VisitSeed; onClose:
               .filter(Boolean);
             if (emotionList.length > 12 || emotionList.some((s) => s.length > 40))
               throw new Error('Укажите до 12 эмоций, не больше 40 символов каждая.');
-            await send(
+            const saved = await send<Visit>(
               `/visits${v ? `/${v.id}` : ''}`,
               {
                 location: custom
@@ -89,8 +97,17 @@ export function VisitEditor({ seed = {}, onClose }: { seed?: VisitSeed; onClose:
               v ? 'PATCH' : 'POST',
             );
             void refresh();
-            notice(v ? 'Воспоминание обновлено' : 'Новое место появилось на вашей карте');
             onClose();
+            if (
+              !v ||
+              v.place_id !== saved.place_id ||
+              v.city_id !== saved.city_id ||
+              v.region_code !== saved.region_code ||
+              v.latitude !== saved.latitude ||
+              v.longitude !== saved.longitude
+            )
+              onSaved(saved);
+            else notice('Воспоминание обновлено');
           });
         }}
       >

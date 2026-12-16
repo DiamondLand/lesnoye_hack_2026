@@ -92,7 +92,20 @@ CODES = [
     "YEV",
 ]
 REGIONS = {index: f"RU-{code}" for index, code in enumerate(CODES, start=1)}
-REGIONS.update({83: "RU-NEN", 86: "RU-KHM", 87: "RU-CHU", 89: "RU-YAN", 91: "UA-43", 92: "UA-40"})
+REGIONS.update({
+    83: "RU-NEN",
+    86: "RU-KHM",
+    87: "RU-CHU",
+    89: "RU-YAN",
+    91: "RU-CR",
+    92: "RU-SV",
+    93: "RU-DON",
+    94: "RU-LUG",
+    95: "RU-ZAP",
+    96: "RU-KHE",
+})
+EXTRA_REGION_FILE = TARGET / "extra_regions.geojson"
+EXTRA_REGION_CODES = {"RU-CR", "RU-SV", "RU-DON", "RU-LUG", "RU-ZAP", "RU-KHE"}
 
 
 def main() -> None:
@@ -121,6 +134,8 @@ def main() -> None:
             cities.append(
                 [row["kladr_id"], name, code, row["geo_lat"], row["geo_lon"], int(capital)]
             )
+    # Natural Earth omits the six Russian subjects added to the local catalogue.
+    districts.update({code: "Южный" for code in EXTRA_REGION_CODES})
     with (TARGET / "cities.csv").open("w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["id", "name", "region", "latitude", "longitude", "capital"])
@@ -138,6 +153,8 @@ def main() -> None:
             code = "RU-MOW"
         if values["name_ru"] == "Московская область":
             code = "RU-MOS"
+        if code in EXTRA_REGION_CODES:
+            continue
         if code not in districts:
             continue
         name = "Алтайский край" if code == "RU-ALT" else values["name_ru"]
@@ -150,6 +167,9 @@ def main() -> None:
                 "geometry": mapping(polygon),
             }
         )
+    if EXTRA_REGION_FILE.exists():
+        extra = json.loads(EXTRA_REGION_FILE.read_text(encoding="utf-8"))
+        regions.extend(extra["features"])
     assert {item["id"] for item in regions} == set(REGIONS.values())
     data = {"type": "FeatureCollection", "features": sorted(regions, key=lambda x: x["id"])}
     (TARGET / "regions.geojson").write_text(

@@ -17,7 +17,7 @@ class TripORM(BaseORM):
 
 
 class VisitORM(BaseORM):
-    """Запись дневника. Одно место можно посетить несколько раз."""
+    """Запись дневника. Одно место открывается одной отметкой."""
 
     user = fields.ForeignKeyField("models.UserORM", related_name="visits")
     trip = fields.ForeignKeyField("models.TripORM", related_name="visits", null=True)

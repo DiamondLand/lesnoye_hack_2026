@@ -1,0 +1,542 @@
+[
+  {
+    "id": "city:2200000300000",
+    "name": "Белокуриха",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2800500100000",
+    "name": "Завитинск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2801700100000",
+    "name": "Сковородино",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2900000300000",
+    "name": "Новодвинск",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:3000900100000",
+    "name": "Нариманов",
+    "reason": "missing"
+  },
+  {
+    "id": "city:0200900100000",
+    "name": "Белебей",
+    "reason": "missing"
+  },
+  {
+    "id": "city:0200000800000",
+    "name": "Межгорье",
+    "reason": "missing"
+  },
+  {
+    "id": "city:0205200100000",
+    "name": "Янаул",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3102100100000",
+    "name": "Строитель",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3200900100000",
+    "name": "Злынка",
+    "reason": "missing"
+  },
+  {
+    "id": "city:0301800100000",
+    "name": "Гусиноозерск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:0300700100000",
+    "name": "Закаменск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3401400100000",
+    "name": "Котельниково",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:3402000100000",
+    "name": "Николаевск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3402100100000",
+    "name": "Новоаннинский",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3401100200000",
+    "name": "Петров Вал",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3500600200000",
+    "name": "Красавино",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3502300100000",
+    "name": "Харовск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:7900300100000",
+    "name": "Облучье",
+    "reason": "missing"
+  },
+  {
+    "id": "city:7501400100000",
+    "name": "Могоча",
+    "reason": "missing"
+  },
+  {
+    "id": "city:7502500100000",
+    "name": "Хилок",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3700800100000",
+    "name": "Комсомольск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3701500100000",
+    "name": "Родники",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3702000100000",
+    "name": "Южа",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3702100100000",
+    "name": "Юрьевец",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3801600200000",
+    "name": "Алзамай",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3801800200000",
+    "name": "Байкальск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3800500200000",
+    "name": "Вихоревка",
+    "reason": "missing"
+  },
+  {
+    "id": "city:3801200100000",
+    "name": "Киренск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:0700700100000",
+    "name": "Нарткала",
+    "reason": "missing"
+  },
+  {
+    "id": "city:0700800100000",
+    "name": "Чегем",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4000600100000",
+    "name": "Кондрово",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4100000200000",
+    "name": "Вилючинск",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:0900000300000",
+    "name": "Теберда",
+    "reason": "missing"
+  },
+  {
+    "id": "city:0900800100000",
+    "name": "Усть-Джегута",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4200300200000",
+    "name": "Салаир",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4300800200000",
+    "name": "Сосновка",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1101700200000",
+    "name": "Микунь",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1100000500000",
+    "name": "Печора",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:1100000600000",
+    "name": "Сосногорск",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:2300300100000",
+    "name": "Анапа",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:2300000300000",
+    "name": "Геленджик",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:2402400200000",
+    "name": "Артемовск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2401600100000",
+    "name": "Иланский",
+    "reason": "missing"
+  },
+  {
+    "id": "city:9100000800100",
+    "name": "Ялта",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:9100001100000",
+    "name": "Алушта",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:9100200100000",
+    "name": "Белогорск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:9100000600000",
+    "name": "Джанкой",
+    "reason": "missing"
+  },
+  {
+    "id": "city:9100000900000",
+    "name": "Евпатория",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:9100000700000",
+    "name": "Симферополь",
+    "reason": "missing"
+  },
+  {
+    "id": "city:9100400100000",
+    "name": "Старый Крым",
+    "reason": "missing"
+  },
+  {
+    "id": "city:9100001000000",
+    "name": "Феодосия",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:9100000800000",
+    "name": "Ялта",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:4501200100000",
+    "name": "Макушино",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4700600300000",
+    "name": "Каменногорск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4700800100000",
+    "name": "Кингисепп",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4700511600000",
+    "name": "Кудрово",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4700511700000",
+    "name": "Мурино",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4701800300000",
+    "name": "Никольское",
+    "reason": "missing"
+  },
+  {
+    "id": "city:4700600400000",
+    "name": "Приморск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:5000002700000",
+    "name": "Коломна",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:5000003100000",
+    "name": "Лосино-Петровский",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:5000005000000",
+    "name": "Люберцы",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:5000006200000",
+    "name": "Щёлково",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:5200000400000",
+    "name": "Арзамас",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:5402302200000",
+    "name": "Татарск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:5403000100000",
+    "name": "Чулым",
+    "reason": "missing"
+  },
+  {
+    "id": "city:5501600100000",
+    "name": "Называевск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:5600000600000",
+    "name": "Бузулук",
+    "reason": "missing"
+  },
+  {
+    "id": "city:5800800200000",
+    "name": "Сурск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:5902400100000",
+    "name": "Усолье",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6000000200000",
+    "name": "Великие Луки",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6103200100000",
+    "name": "Пролетарск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6300000400000",
+    "name": "Октябрьск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6401800100000",
+    "name": "Красный Кут",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6602500200000",
+    "name": "Арамиль",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:6600003100000",
+    "name": "Красноуфимск",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:9200000000000",
+    "name": "Севастополь",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1500200100000",
+    "name": "Алагир",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1500300100000",
+    "name": "Ардон",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1500400100000",
+    "name": "Дигора",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6701500100000",
+    "name": "Починок",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6701800100000",
+    "name": "Сафоново",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2601700200000",
+    "name": "Минеральные Воды",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6800000300000",
+    "name": "Моршанск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1601600100000",
+    "name": "Иннополис",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1602400200000",
+    "name": "Кукмор",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1602600100000",
+    "name": "Лениногорск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1603100100000",
+    "name": "Нижнекамск",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6900001300000",
+    "name": "Западная Двина",
+    "reason": "missing"
+  },
+  {
+    "id": "city:6900000200000",
+    "name": "Торжок",
+    "reason": "missing"
+  },
+  {
+    "id": "city:7000300100000",
+    "name": "Асино",
+    "reason": "missing"
+  },
+  {
+    "id": "city:7100000200000",
+    "name": "Донской",
+    "reason": "missing"
+  },
+  {
+    "id": "city:7101400300000",
+    "name": "Липки",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1700000200000",
+    "name": "Ак-Довурак",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1700900100000",
+    "name": "Туран",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1700400100000",
+    "name": "Чадан",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1701400100000",
+    "name": "Шагонар",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2700700100000",
+    "name": "Вяземский",
+    "reason": "missing"
+  },
+  {
+    "id": "city:8600000300000",
+    "name": "Лангепас",
+    "reason": "missing"
+  },
+  {
+    "id": "city:7401000100000",
+    "name": "Юрюзань",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2000500100000",
+    "name": "Гудермес",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2000600100000",
+    "name": "Курчалой",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2001000000100",
+    "name": "Урус-Мартан",
+    "reason": "missing"
+  },
+  {
+    "id": "city:2001200100000",
+    "name": "Шали",
+    "reason": "missing"
+  },
+  {
+    "id": "city:1400300100000",
+    "name": "Алдан",
+    "reason": "missing"
+  },
+  {
+    "id": "city:8900000100000",
+    "name": "Салехард",
+    "reason": "ambiguous"
+  },
+  {
+    "id": "city:7601400100000",
+    "name": "Ростов",
+    "reason": "missing"
+  }
+]

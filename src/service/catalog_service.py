@@ -35,6 +35,9 @@ class CatalogService:
     """Общий справочник для поиска, статистики и определения места по EXIF."""
 
     def __init__(self) -> None:
+        # Старые записи до обновления справочника могли хранить украинские коды
+        # Крыма и Севастополя. Они остаются читаемыми после смены кодов карты.
+        self.region_aliases = {"UA-43": "RU-CR", "UA-40": "RU-SV"}
         self.places: dict[str, PlaceSchema] = {}
         self.districts: dict[str, str] = {}
         self.collections = {
@@ -90,6 +93,9 @@ class CatalogService:
                 self.places[place_id] = place
                 self.local[place.region_code].append(place)
 
+    def normalize_region_code(self, code: str) -> str:
+        return self.region_aliases.get(code, code)
+
     def search(
         self, query: str, kind: str | None, region: str | None, offset: int, limit: int
     ) -> list[PlaceSchema]:
@@ -132,9 +138,10 @@ class CatalogService:
     def resolve(self, location: LocationSchema) -> PlaceSchema:
         """Для каталога все связи определяются на сервере."""
         if location.place_id:
-            if location.place_id not in self.places:
+            place_id = self.normalize_region_code(location.place_id)
+            if place_id not in self.places:
                 raise HTTPException(422, "Место не найдено в каталоге")
-            return self.places[location.place_id]
+            return self.places[place_id]
 
         point = location.point
         region = self.region_at(point.latitude, point.longitude)

@@ -356,16 +356,16 @@ class TravelTest(unittest.TestCase):
         friend = self.register("compare_friend")
         friend_id = friend["user"]["id"]
         path = f"/map/compare?friend_id={friend_id}"
-        def visit(name, day):
+        def visit(name, day, expected=201):
             city = self.call("GET", "/places", params={"q": name, "kind": "city"})[0]
-            self.call("POST", "/visits", 201, json={
+            self.call("POST", "/visits", expected, json={
                 "location": {"place_id": city["place_id"]}, "visited_on": day,
             })
         visit("Суздаль", "2024-01-01")
         self.use(me)
         visit("Суздаль", "2024-01-01")
         self.assertEqual(self.call("GET", path)["winner"], "tie")
-        visit("Суздаль", "2024-02-01")
+        visit("Суздаль", "2024-02-01", 409)
         visit("Казань", "2024-03-01")
         result = self.call("GET", path)
         self.assertEqual(result["me"]["city_count"], 2)
@@ -599,15 +599,15 @@ class TravelTest(unittest.TestCase):
             "trip_id": trip["id"],
         }
         repeated = self.call("POST", "/visits", 201, json=body)
-        first = self.call("POST", "/visits", 201, json={**body, "visited_on": "2022-01-01"})
-        self.call("POST", "/visits", 201, json={**body, "location": {"place_id": "RU-TA"}})
+        self.call("POST", "/visits", 409, json={**body, "visited_on": "2022-01-01"})
+        first = self.call("POST", "/visits", 201, json={**body, "location": {"place_id": "RU-TA"}})
         stats = self.call("GET", "/stats")
-        self.assertEqual((stats["cities"], stats["regions"], stats["visits"]), (1, 2, 3))
-        self.assertEqual(stats["years"][0], {"year": 2022, "visits": 1, "new_regions": 1})
+        self.assertEqual((stats["cities"], stats["regions"], stats["visits"]), (1, 2, 2))
+        self.assertEqual(stats["years"][0], {"year": 2025, "visits": 2, "new_regions": 2})
         self.assertEqual(len(self.call("GET", "/visits?year=2025")), 2)
-        self.assertEqual(len(self.call("GET", "/map?until=2024-12-31")["timeline"]), 1)
-        self.assertEqual(self.call("GET", f"/trips/{trip['id']}")["visits"][0]["id"], first["id"])
-        self.assertEqual(self.call("GET", "/passport")[0]["opened_on"], "2022-01-01")
+        self.assertEqual(len(self.call("GET", "/map?until=2024-12-31")["timeline"]), 0)
+        self.assertEqual(self.call("GET", f"/trips/{trip['id']}")["visits"][0]["id"], repeated["id"])
+        self.assertEqual(self.call("GET", "/passport")[0]["opened_on"], "2025-01-01")
         self.assertTrue(self.call("GET", "/achievements")[0]["unlocked"])
         collections = self.call("GET", "/collections")
         self.assertEqual(
@@ -693,6 +693,7 @@ class TravelTest(unittest.TestCase):
     def test_visits_and_trips_crud_filters(self):
         self.register("filters_user")
         city = self.call("GET", "/places", params={"q": "Суздаль", "kind": "city"})[0]
+        other_city = self.call("GET", "/places", params={"q": "Владимир", "kind": "city"})[0]
         kazan = self.call("GET", "/places", params={"q": "Казань", "kind": "city"})[0]
         trip_a = self.call("POST", "/trips", 201, json={"title": "Поездка A"})
         trip_b = self.call(
@@ -726,7 +727,7 @@ class TravelTest(unittest.TestCase):
             "POST", "/visits", 201, json={**base, "position": 2, "trip_id": trip_a["id"]}
         )
         v2 = self.call(
-            "POST", "/visits", 201, json={**base, "position": 1, "trip_id": trip_a["id"]}
+            "POST", "/visits", 201, json={**base, "location": {"place_id": other_city["place_id"]}, "position": 1, "trip_id": trip_a["id"]}
         )
         v3 = self.call(
             "POST",

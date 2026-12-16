@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Lock, MapPin } from 'lucide-react';
 import { date, refresh, send, useApi } from './api';
-import type { Achievement, Collection, Stamp } from './types';
+import type { Achievement, Collection } from './types';
 import type { AddVisit } from './Journal';
 import { Empty, Failure, Loading, Progress, useAction } from './ui';
 export const badge: Record<string, string> = {
@@ -159,8 +159,12 @@ export function Collections({ onAdd }: { onAdd: AddVisit }) {
                         )}
                         <span>{p.name}</span>
                       </span>
-                      <button className="text-button" onClick={() => onAdd({ place: p })}>
-                        {c.visited_ids.includes(p.place_id!) ? 'Ещё раз' : 'Я здесь был'}
+                      <button
+                        className="text-button"
+                        disabled={c.visited_ids.includes(p.place_id!)}
+                        onClick={() => onAdd({ place: p })}
+                      >
+                        {c.visited_ids.includes(p.place_id!) ? 'Уже отмечено' : 'Я здесь был'}
                       </button>
                     </li>
                   ))}
@@ -173,42 +177,12 @@ export function Collections({ onAdd }: { onAdd: AddVisit }) {
     </>
   );
 }
-export function Passport() {
-  const result = useApi<Stamp[]>('/passport');
-  const [filter, setFilter] = useState('all');
-  if (result.isPending) return <Loading />;
-  if (result.error) return <Failure error={result.error} retry={() => void result.refetch()} />;
+
+export function ProgressPage({ onAdd }: { onAdd: AddVisit }) {
   return (
-    <>
-      <div className="section-heading">
-        <div>
-          <h2>Паспорт путешественника</h2>
-          <p>Штамп за каждое первое знакомство с местом</p>
-        </div>
-        <select aria-label="Тип штампа" value={filter} onChange={(e) => setFilter(e.target.value)}>
-          <option value="all">Все штампы</option>
-          <option value="region">Регионы</option>
-          <option value="city">Города</option>
-          <option value="landmark">Достопримечательности</option>
-        </select>
-      </div>
-      <div className="stamp-grid">
-        {result.data
-          .filter((s) => filter === 'all' || s.place.kind === filter)
-          .map((s) => (
-            <article className="stamp" key={s.place.place_id}>
-              <MapPin size={25} />
-              <small>БЫЛ. · {s.place.region_code}</small>
-              <h3>{s.place.name}</h3>
-              <time>{date(s.opened_on)}</time>
-            </article>
-          ))}
-      </div>
-      {!result.data.length && (
-        <Empty title="Ваш паспорт ждёт первый штамп">
-          Отметьте посещение места из каталога — штамп появится автоматически.
-        </Empty>
-      )}
-    </>
+    <div className="progress-page">
+      <Achievements />
+      <Collections onAdd={onAdd} />
+    </div>
   );
 }
