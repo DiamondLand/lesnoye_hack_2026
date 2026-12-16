@@ -10,14 +10,14 @@ import { Failure, Loading } from './ui';
 const WIDTH = 1200,
   HEIGHT = 630;
 export const mapColors = {
-  empty: '#294e50',
-  green: '#62b878',
-  greenStrong: '#9bda91',
-  visited: '#62866d',
-  cities: '#62b878',
-  many: '#9bda91',
-  friend: '#73a6b0',
-  common: '#b59ac7',
+  empty: 'var(--map-empty)',
+  green: '#6f8bf0',
+  greenStrong: '#a9bcff',
+  visited: '#5468b8',
+  cities: '#6f8bf0',
+  many: '#a9bcff',
+  friend: '#d9b474',
+  common: '#b384d8',
 };
 const regionAliases: Record<string, string> = {
   'UA-43': 'RU-CR',
@@ -627,12 +627,12 @@ export function RussiaMap({
               return <g key={`${routeStops[index].place.id ?? index}-${stop.place.id ?? stop.index}`} pointerEvents="none">
                 <line x1={from[0] + ux * offset} y1={from[1] + uy * offset}
                   x2={to[0] - ux * offset} y2={to[1] - uy * offset}
-                  stroke="#e1bd79" strokeWidth={2 / zoom} strokeDasharray={`${5 / zoom} ${4 / zoom}`}
+                  stroke="#e6c384" strokeWidth={2 / zoom} strokeDasharray={`${5 / zoom} ${4 / zoom}`}
                   strokeLinecap="round" opacity=".9" />
                 <path d={`M ${arrowX + ux * arrowSize} ${arrowY + uy * arrowSize}
                   L ${arrowX - ux * arrowSize - uy * arrowSize * .7} ${arrowY - uy * arrowSize + ux * arrowSize * .7}
                   L ${arrowX - ux * arrowSize + uy * arrowSize * .7} ${arrowY - uy * arrowSize - ux * arrowSize * .7} Z`}
-                  fill="#e1bd79" stroke="#102c29" strokeWidth={1 / zoom} />
+                  fill="#e6c384" stroke="#0a0d17" strokeWidth={1 / zoom} />
               </g>;
             })}
             {(route && !routeLine ? markers : unique).map((p, index) => {
@@ -658,10 +658,10 @@ export function RussiaMap({
                 >
                   <circle r={(route && !routeLine ? 17 : 9) / zoom} fill="transparent" />
                   {route && !routeLine ? <>
-                    <circle r={12 / zoom} fill="#e1bd79" stroke="#102c29" strokeWidth={2 / zoom} />
-                    <text textAnchor="middle" dominantBaseline="central" fill="#102c29"
+                    <circle r={12 / zoom} fill="#e6c384" stroke="#0a0d17" strokeWidth={2 / zoom} />
+                    <text textAnchor="middle" dominantBaseline="central" fill="#0a0d17"
                       fontSize={11 / zoom} fontWeight="800" pointerEvents="none">{index + 1}</text>
-                  </> : <circle r={4 / zoom} fill="#eff5d4" stroke="#193b32" strokeWidth={1.5 / zoom} />}
+                  </> : <circle r={4 / zoom} fill="#f4f6ff" stroke="#2745c4" strokeWidth={1.5 / zoom} />}
                   <title>{p.name}</title>
                 </g>
               );
@@ -747,7 +747,7 @@ export function TravelMap({ onAdd, route, routeLine = true }: {
         continue;
       }
       const alpha = 0.25 + 0.75 * (count / max);
-      result[regionCode] = `rgba(98, 184, 120, ${alpha.toFixed(2)})`;
+      result[regionCode] = `rgba(111, 139, 240, ${alpha.toFixed(2)})`;
     }
     return result;
   }, [data.data, route]);

@@ -28,6 +28,7 @@ import { VisitEditor } from './VisitEditor';
 import type { VisitSeed } from './VisitEditor';
 import { getTelegramMiniAppData } from './TelegramLogin';
 import './styles.css';
+import './premium.css';
 const Dashboard = lazy(() => import('./Dashboard').then((m) => ({ default: m.Dashboard })));
 const Diary = lazy(() => import('./Journal').then((m) => ({ default: m.Diary })));
 const Trips = lazy(() => import('./Journal').then((m) => ({ default: m.Trips })));
@@ -220,9 +221,9 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
         <p className="tagline">Вся страна. Твоя история.</p>
         <nav aria-label="Основная навигация">
           {navigation.map((n) => (
-            <NavLink key={n.path} to={n.path} end={n.path === '/'}>
+            <NavLink key={n.path} to={n.path} end={n.path === '/'} title={n.title}>
               <n.icon size={21} />
-              {n.title}
+              <span>{n.title}</span>
             </NavLink>
           ))}
         </nav>
@@ -237,7 +238,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
           </div>
           <NavLink className="settings-link" to="/profile">
             <SettingsIcon size={19} />
-            Личный кабинет
+            <span>Личный кабинет</span>
           </NavLink>
         </div>
       </aside>
@@ -316,6 +317,27 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
           </footer>
         </main>
       </div>
+      <nav className="tabbar" aria-label="Быстрая навигация">
+        <NavLink to="/" end>
+          <Map size={21} />
+          Карта
+        </NavLink>
+        <NavLink to="/trips">
+          <Luggage size={21} />
+          Поездки
+        </NavLink>
+        <button className="tabbar-add" aria-label="Я здесь был" onClick={() => onAdd()}>
+          <Plus size={25} />
+        </button>
+        <NavLink to="/diary">
+          <BookOpen size={21} />
+          Дневник
+        </NavLink>
+        <button aria-expanded={menu} onClick={() => setMenu(true)}>
+          <Menu size={21} />
+          Ещё
+        </button>
+      </nav>
       {seed && <VisitEditor seed={seed} onClose={() => setSeed(null)} onSaved={setStampedVisit} />}
       {stampedVisit && (
         <Suspense fallback={<Loading />}>

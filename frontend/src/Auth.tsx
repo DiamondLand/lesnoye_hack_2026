@@ -9,6 +9,14 @@ import {
   type TelegramConfig,
   type TelegramCredential,
 } from './TelegramLogin';
+const authRoute = 'M40 170 C90 120 120 110 170 128 S250 190 300 150 S380 60 430 96 S520 190 560 140';
+const authStops: [number, number, string][] = [
+  [40, 170, 'Москва'],
+  [170, 128, 'Казань'],
+  [300, 150, 'Екатеринбург'],
+  [430, 96, 'Иркутск'],
+  [560, 140, 'Владивосток'],
+];
 export function Auth({ onLogin }: { onLogin: () => void }) {
   const [mode, setMode] = useState<'login' | 'register' | 'password'>('login');
   const [email, setEmail] = useState('');
@@ -52,6 +60,20 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
         <a href="#/" className="brand">
           Пунктир<span>·</span>
         </a>
+        <svg className="auth-route" viewBox="0 0 600 260" aria-hidden="true">
+          <defs>
+            <mask id="auth-route-reveal" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="260">
+              <path className="auth-route-draw" pathLength={1} d={authRoute} />
+            </mask>
+          </defs>
+          <path className="auth-route-dots" d={authRoute} mask="url(#auth-route-reveal)" />
+          {authStops.map(([x, y, name], i) => (
+            <g key={name} className="auth-stop" style={{ animationDelay: `${0.3 + i * 0.55}s` }}>
+              <circle cx={x} cy={y} r="5" />
+              <text x={x} y={y - 14} textAnchor="middle">{name}</text>
+            </g>
+          ))}
+        </svg>
         <div className="auth-story-copy">
           <span className="story-tag">
             <MapPin size={16} /> Места остаются с нами

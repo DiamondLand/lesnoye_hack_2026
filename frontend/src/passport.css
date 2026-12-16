@@ -17,7 +17,7 @@
 }
 .passport-cover .passport-cover-owner { margin-top: 24px; }
 .passport-owner-count { display: flex; flex-direction: column; gap: 6px; margin-top: 30px; }
-.passport-owner-count strong { font: 64px/1 Georgia, serif; }
+.passport-owner-count strong { font: 64px/1 Prata, Georgia, serif; }
 .passport-book-single { overflow: hidden; }
 .passport-book-single .passport-turning-sheet { transform-style: flat; }
 .passport-book-single .passport-sheet-back { display: none; }
@@ -39,7 +39,7 @@
 }
 .passport-intro h2 {
   font:
-    32px/1.2 Georgia,
+    32px/1.2 Prata, Georgia,
     serif;
   margin: 0 0 10px;
 }
@@ -52,7 +52,7 @@
   min-height: 640px;
   padding: 32px 38px 24px;
   border-radius: 18px;
-  background: radial-gradient(ellipse at 50% 40%, #314540 0%, #142a29 65%, #102221 100%);
+  background: radial-gradient(ellipse at 50% 40%, #1d2850 0%, #111730 65%, #0b0f1f 100%);
   box-shadow: inset 0 0 90px #0003;
 }
 .passport-cover {
@@ -64,17 +64,17 @@
   min-height: 510px;
   margin: 16px auto 28px;
   padding: 42px 28px 30px;
-  border: 1px solid #6c7552;
+  border: 1px solid #5a67a8;
   border-radius: 7px 22px 22px 7px;
   color: #dec48d;
   background:
     repeating-linear-gradient(35deg, #ffffff03 0 1px, transparent 1px 4px),
-    linear-gradient(90deg, #0c3028, #1c493b 7%, #123a30 10%, #12392e 95%, #09271f);
+    linear-gradient(90deg, #0d1438, #25347a 7%, #17225a 10%, #182460 95%, #0c1233);
   box-shadow:
     inset 5px 0 7px #0008,
     inset -2px 0 3px #ffffff20,
     6px 6px 0 #b6ae97,
-    8px 8px 0 #143b30,
+    8px 8px 0 #101848,
     18px 26px 40px #0006;
   transform: rotate(-3deg);
   transition:
@@ -95,7 +95,7 @@
   box-shadow:
     inset 5px 0 7px #0008,
     6px 6px 0 #b6ae97,
-    8px 8px 0 #143b30,
+    8px 8px 0 #101848,
     20px 30px 45px #0007;
 }
 .passport-cover-brand {
@@ -106,7 +106,7 @@
 .passport-cover-title {
   margin-top: 24px;
   font:
-    30px/1.18 Georgia,
+    30px/1.18 Prata, Georgia,
     serif;
   text-align: center;
 }
@@ -150,7 +150,7 @@
   height: 21px;
   border: 1px solid currentColor;
   border-radius: 50%;
-  font: normal 13px Georgia, serif;
+  font: normal 13px Prata, Georgia, serif;
 }
 .partner-wordmark b { font-weight: 700; }
 .partner-rshb i { border-radius: 4px; color: #b7d36d; border-color: #b7d36d; }
@@ -172,18 +172,18 @@
   margin: 0 auto 28px;
 }
 .passport-tools .text-button {
-  color: #d3d8cd;
+  color: #cdd4ea;
   font-size: 12px;
 }
 .passport-tools .segmented {
-  background: #071d1a70;
+  background: #060a1a80;
   border-color: #ffffff20;
 }
 .passport-tools .segmented button {
-  color: #cfdbd3;
+  color: #cdd4ea;
 }
 .passport-tools .segmented .selected {
-  color: #19392f;
+  color: #121a3d;
   background: #dccba6;
 }
 .passport-reader {
@@ -197,12 +197,12 @@
   perspective: 2200px;
   padding: 6px;
   border-radius: 8px 14px 14px 8px;
-  background: #254c3c;
+  background: #1c2865;
   box-shadow:
     0 3px 0 #c6bda8,
     0 5px 0 #e7decb,
     0 7px 0 #bfb79f,
-    0 10px 0 #163c2f,
+    0 10px 0 #111a46,
     0 24px 48px #0006;
   touch-action: pan-y;
   animation: passport-reveal 700ms cubic-bezier(0.16, 1, 0.3, 1) both;
@@ -319,7 +319,7 @@
 }
 .passport-owner-page h3 {
   font:
-    28px/1.15 Georgia,
+    28px/1.15 Prata, Georgia,
     serif;
   margin: 14px 0 12px;
   overflow-wrap: anywhere;
@@ -332,7 +332,7 @@
 }
 .passport-owner-page p {
   font:
-    italic 15px/1.6 Georgia,
+    italic 15px/1.6 Prata, Georgia,
     serif;
   color: #60725f;
   margin: 18px 0;
@@ -414,7 +414,7 @@
 }
 .passport-monogram {
   font:
-    40px/0.95 Georgia,
+    40px/0.95 Prata, Georgia,
     serif;
 }
 .passport-stamp h3 {
@@ -450,7 +450,7 @@
 }
 .passport-blank-page h3 {
   font:
-    23px/1.2 Georgia,
+    23px/1.2 Prata, Georgia,
     serif;
   color: #40583f;
   margin: 18px 0 12px;
@@ -517,11 +517,11 @@
   gap: 26px;
   align-items: center;
   margin-top: 34px;
-  color: #e3e3d3;
+  color: #e8ebf6;
   font-size: 12px;
 }
 .passport-pagination .icon-button {
-  color: #e3e3d3;
+  color: #e8ebf6;
   border: 1px solid #ffffff25;
   background: #ffffff08;
   border-radius: 50%;
@@ -533,10 +533,10 @@
   cursor: default;
 }
 .passport-pagination .muted {
-  color: #a9b5aa;
+  color: #a3acc8;
 }
 .passport-reader-hint {
-  color: #a9b5aa;
+  color: #a3acc8;
   font-size: 10px;
   text-align: center;
   margin: 12px 0 0;
@@ -605,7 +605,7 @@
   perspective: 1000px;
   overflow: hidden;
   border-radius: 8px;
-  background: #162f2a;
+  background: #121a3d;
   isolation: isolate;
 }
 .passport-impression-paper {
@@ -713,7 +713,7 @@
 }
 .passport-celebration-caption {
   font:
-    24px/1.3 Georgia,
+    24px/1.3 Prata, Georgia,
     serif;
   margin: 22px 0 10px;
   overflow-wrap: anywhere;

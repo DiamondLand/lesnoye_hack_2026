@@ -5,6 +5,26 @@ import { api } from './api';
 
 export const NoticeContext = createContext<(message: string) => void>(() => {});
 export const useNotice = () => useContext(NoticeContext);
+/** Число «набегает» один раз; при reduced motion показывается сразу. */
+export function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(0);
+  useEffect(() => {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(value);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const t = Math.max(0, Math.min(1, (now - start) / 900));
+      setShown(Math.round(value * (1 - (1 - t) ** 3)));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [value]);
+  return <>{shown}</>;
+}
 export function Loading() {
   return (
     <div className="loading" role="status">

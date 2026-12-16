@@ -7,7 +7,7 @@ import type { AddVisit } from './Journal';
 import { VisitCard, VisitDetails } from './Journal';
 import { TravelMap } from './TravelMap';
 import { badge } from './ProgressPages';
-import { Empty, Failure, Loading, Progress } from './ui';
+import { CountUp, Empty, Failure, Loading, Progress } from './ui';
 import { PlaceSearch } from './PlaceSearch';
 export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
   const [selectedVisit, setSelectedVisit] = useState<Visit | null>(null);
@@ -20,56 +20,40 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
   const s = stats.data;
   return (
     <>
-      <section className="stats-strip panel">
-        <div className="stat">
-          <MapPin />
+      <section className="hero panel" aria-label="Ваш прогресс">
+        <div className="hero-main">
+          <p className="hero-lead">Вы открыли</p>
+          <p className="hero-percent">
+            <CountUp value={Math.round(s.country_percent)} />
+            <span>% России</span>
+          </p>
+          <div className="hero-level">
+            <img src="/assets/premium-crest-v2.png" alt="" />
+            <div>
+              <strong>{s.level}</strong>
+              <Progress value={s.regions} total={s.next_level_regions || s.total_regions} />
+              <small>
+                {s.next_level_regions
+                  ? `${s.regions} / ${s.next_level_regions} регионов до нового уровня`
+                  : 'Вся страна открыта'}
+              </small>
+            </div>
+          </div>
+        </div>
+        <dl className="hero-metrics">
           <div>
-            <strong>{s.regions}</strong>
-            <span>регионов</span>
+            <dt><MapPin size={18} />регионов</dt>
+            <dd><CountUp value={s.regions} /></dd>
           </div>
-        </div>
-        <div className="stat">
-          <Building2 />
           <div>
-            <strong>{s.cities}</strong>
-            <span>городов</span>
+            <dt><Building2 size={18} />городов</dt>
+            <dd><CountUp value={s.cities} /></dd>
           </div>
-        </div>
-        <div className="stat">
-          <Camera />
           <div>
-            <strong>{photos.data?.length ?? '—'}</strong>
-            <span>фотографий</span>
+            <dt><Camera size={18} />фотографий</dt>
+            <dd>{photos.data ? <CountUp value={photos.data.length} /> : '—'}</dd>
           </div>
-        </div>
-        <div className="stat level-stat">
-                <img src="/assets/premium-crest-v2.png" alt="" />
-          <div>
-            <small>Ваш уровень</small>
-            <strong>{s.level}</strong>
-            <Progress value={s.regions} total={s.next_level_regions || s.total_regions} />
-            <small>
-              {s.next_level_regions
-                ? `${s.regions} / ${s.next_level_regions} регионов до нового уровня`
-                : 'Вся страна открыта'}
-            </small>
-          </div>
-        </div>
-        <div className="country-stat">
-          <div
-            className="ring"
-            style={{
-              background: `conic-gradient(var(--accent) ${s.country_percent}%, var(--border) 0)`,
-            }}
-          >
-            <span>{Math.round(s.country_percent)}%</span>
-          </div>
-          <span>
-            России
-            <br />
-            исследовано
-          </span>
-        </div>
+        </dl>
       </section>
       <div className="dashboard-grid">
         <TravelMap onAdd={(place) => onAdd({ place })} />
