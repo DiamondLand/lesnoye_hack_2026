@@ -1,0 +1,5 @@
+import secrets
+
+
+def generate_temp_code() -> str:
+    return f"{secrets.randbelow(1_000_000):06}"

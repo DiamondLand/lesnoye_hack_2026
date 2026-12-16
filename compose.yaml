@@ -1,0 +1,26 @@
+services:
+  backend-template:
+    build:
+      context: .
+      args:
+        APP_UID: "${APP_UID}"
+        APP_GID: "${APP_GID}"
+    env_file:
+      - .env.prod
+    network_mode: host
+    extra_hosts:
+      - "host.docker.internal:127.0.0.1"
+    volumes:
+      - "${HOST_LOG_DIR}:/app/logs"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          python -c "import urllib.request;
+          urllib.request.urlopen('http://127.0.0.1:$$APP_PORT/health', timeout=3)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+

@@ -1,0 +1,45 @@
+import smtplib
+import ssl
+from email.message import EmailMessage
+from uuid import uuid4
+
+from fastapi import HTTPException
+
+from src.core import config
+
+
+class MailService:
+    @staticmethod
+    def send_code(email: str, purpose: str, code: str) -> None:
+        """В DEV без SMTP сохраняем письмо отдельно от журналов приложения."""
+        action = "регистрации" if purpose == "register" else "смены пароля"
+        message = EmailMessage()
+        message["Subject"] = f"Подтверждение {action}"
+        message["To"] = email
+        message.set_content(
+            f"Код для {action} в {config.APP_TITLE}: {code}. Срок действия — 10 минут. Никому не сообщайте код.",
+            cte="8bit",
+        )
+
+        if config.MODE == "DEV" and not config.SMTP_HOST:
+            config.MAIL_OUTBOX.mkdir(mode=0o700, parents=True, exist_ok=True)
+            path = config.MAIL_OUTBOX / f"{uuid4().hex}.eml"
+            path.write_bytes(message.as_bytes())
+            return
+
+        if not config.SMTP_HOST or not config.SMTP_FROM:
+            raise HTTPException(503, "Не настроена отправка почты")
+        message["From"] = config.SMTP_FROM
+        context = ssl.create_default_context()
+        if config.SMTP_SECURITY == "ssl":
+            client = smtplib.SMTP_SSL(
+                config.SMTP_HOST, config.SMTP_PORT, timeout=10, context=context
+            )
+        else:
+            client = smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT, timeout=10)
+        with client:
+            if config.SMTP_SECURITY == "starttls":
+                client.starttls(context=context)
+            if config.SMTP_USER:
+                client.login(config.SMTP_USER, config.SMTP_PASSWORD)
+            client.send_message(message)
