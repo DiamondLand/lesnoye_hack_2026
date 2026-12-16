@@ -79,16 +79,22 @@ export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
     });
   };
 
-  if (!miniApp && !config?.client_id) return null;
+  const configured = Boolean(config?.client_id);
   return (
     <button
       type="button"
       className="telegram-login-button"
-      disabled={disabled || (!miniApp && !sdkReady)}
+      disabled={disabled || (!miniApp && (!configured || !sdkReady))}
       onClick={open}
     >
       <Send size={17} />
-      {miniApp ? 'Продолжить в Telegram' : sdkReady ? 'Войти через Telegram' : 'Загрузка Telegram…'}
+      {miniApp
+        ? 'Продолжить в Telegram'
+        : !configured
+          ? 'Войти через Telegram'
+          : sdkReady
+            ? 'Войти через Telegram'
+            : 'Загрузка Telegram…'}
     </button>
   );
 }

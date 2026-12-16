@@ -176,15 +176,16 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                     : 'Сохранить пароль'}
             <ArrowRight size={18} />
           </button>
-          {(miniAppData || telegramConfig.data?.client_id) && (
-            <>
-              <div className="auth-divider"><span>или</span></div>
-              <TelegramLoginButton
-                config={telegramConfig.data}
-                disabled={busy}
-                onCredential={continueWithTelegram}
-              />
-            </>
+          <div className="auth-divider"><span>или</span></div>
+          <TelegramLoginButton
+            config={telegramConfig.data}
+            disabled={busy}
+            onCredential={continueWithTelegram}
+          />
+          {!miniAppData && !telegramConfig.data?.client_id && (
+            <small className="telegram-config-hint">
+              Для браузерного входа администратору нужно указать Telegram Bot Token в настройках backend.
+            </small>
           )}
           {sent && (
             <button

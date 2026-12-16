@@ -3053,9 +3053,15 @@ summary {
   opacity: 0.62;
 }
 .telegram-linked-hint,
-.telegram-mini-hint {
+.telegram-mini-hint,
+.telegram-config-hint {
   display: block;
   line-height: 1.5;
+}
+.telegram-config-hint {
+  color: var(--muted);
+  text-align: center;
+  font-size: 11px;
 }
 .telegram-connection {
   margin: 18px 0 22px;
