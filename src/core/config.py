@@ -77,6 +77,12 @@ LOG_BACKUP_COUNT = _integer("LOG_BACKUP_COUNT", minimum=0)
 SECRET_KEY = _required("SECRET_KEY")
 ACCESS_TOKEN_EXPIRE_MINUTES = _integer("ACCESS_TOKEN_EXPIRE_MINUTES", minimum=1)
 
+# Экспорт обезличенной аналитики для банка. Пустой токен отключает выгрузку.
+ANALYTICS_EXPORT_TOKEN = os.getenv("ANALYTICS_EXPORT_TOKEN", "").strip()
+ANALYTICS_MIN_GROUP_SIZE = int(os.getenv("ANALYTICS_MIN_GROUP_SIZE", "5"))
+if ANALYTICS_MIN_GROUP_SIZE < 1:
+    raise RuntimeError("ANALYTICS_MIN_GROUP_SIZE должна быть не меньше 1")
+
 TELEGRAM_BOT_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
 TELEGRAM_CLIENT_ID = os.getenv("TELEGRAM_CLIENT_ID", "").strip()
 if TELEGRAM_BOT_TOKEN:

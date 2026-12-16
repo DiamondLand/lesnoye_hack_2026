@@ -105,3 +105,29 @@ ID друга берётся из его `/api/v1/auth/me` и передаётс
 Для интерфейса используйте две карты с общей геометрией `/api/v1/regions.geojson`:
 отметьте регионы из `visited_region_codes` и города из `cities` на каждой карте.
 Общие города можно выделить третьим цветом по `common_cities`.
+
+## Аналитика для банка
+
+Экспорт доступен без Bearer-токена пользователя, но требует секретный токен из
+`ANALYTICS_EXPORT_TOKEN`. Токен передаётся заголовком `X-Analytics-Token` (рекомендуется)
+или query-параметром `token` для быстрой демонстрации. Пустой `ANALYTICS_EXPORT_TOKEN`
+отключает экспорт (`503`). Неверный или отсутствующий токен — `401`.
+
+Все данные — только обезличенные агрегаты по существующим посещениям, поездкам и фото.
+Персональные данные, идентификаторы пользователей, координаты и тексты воспоминаний
+не выгружаются. Закрытые профили (`private_profile`) учитываются в общих агрегатах,
+но не раскрываются персонально. Строки с числом уникальных путешественников меньше
+`ANALYTICS_MIN_GROUP_SIZE` подавляются; счётчик подавленных строк есть в `manifest.json`.
+
+| Эндпоинт | Что делает / как работает | Требования и ответ |
+|---|---|---|
+| `GET /api/v1/analytics/export` | Формирует ZIP с CSV-файлами для банка: `destinations.csv` (популярность регионов), `cities.csv` (города), `routes.csv` (домашний регион → регион назначения), `seasonality.csv` (сезонность по месяцам), `seasonality_regions.csv` (сезонность по регионам), `summary.csv`, `data_dictionary.csv` и `manifest.json` с версией схемы, SHA-256 файлов, периодом и параметрами приватности. CSV в UTF-8 с BOM. | Без Bearer. Токен в `X-Analytics-Token` или `?token=`. Query: `date_from`, `date_to` (ISO-даты, включительно, необязательны). `200 application/zip`, `Content-Disposition: attachment; filename="byl-analytics-<from>_<to>.zip"`. `date_from > date_to` — `422`, экспорт не настроен — `503`. |
+| `GET /api/v1/analytics/summary` | Возвращает те же агрегаты в JSON для демо/дашборда: сводку, топ-20 регионов/городов/маршрутов и последние 24 месяца сезонности, а также счётчики подавленных строк. | Без Bearer. Токен в `X-Analytics-Token` или `?token=`. Query: `date_from`, `date_to`. `200` JSON: `schema_version`, `period`, `generated_at`, `min_group_size`, `summary`, `suppressed`, `destinations`, `cities`, `routes`, `seasonality`. |
+
+Пример запроса:
+
+```bash
+curl -H "X-Analytics-Token: $ANALYTICS_EXPORT_TOKEN" \
+  "http://127.0.0.1:8000/api/v1/analytics/export?date_from=2025-01-01&date_to=2025-12-31" \
+  -o analytics.zip
+```

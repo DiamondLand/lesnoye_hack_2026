@@ -119,6 +119,237 @@ class TravelTest(unittest.TestCase):
         self.use(session)
         return session
 
+    def test_analytics_export(self):
+        import csv
+        import io
+        import json
+        import zipfile
+
+        token = "analytics-test-token"
+        self.enterContext(patch.object(config, "ANALYTICS_EXPORT_TOKEN", token))
+        self.enterContext(patch.object(config, "ANALYTICS_MIN_GROUP_SIZE", 1))
+        header = {"X-Analytics-Token": token}
+
+        first = self.register("analytics_first")
+        self.call("PATCH", "/auth/me", json={"home_region_code": "RU-MOW"})
+        trip = self.call("POST", "/trips", 201, json={"title": "Аналитика"})
+        suzdal = self.call(
+            "GET", "/places", params={"q": "Суздаль", "kind": "city"}
+        )[0]
+        kazan = self.call("GET", "/places", params={"q": "Казань", "kind": "city"})[0]
+        photo = self.call(
+            "POST", "/photos", 201, files={"file": ("analytics.jpg", picture(False))}
+        )
+        self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": suzdal["place_id"]},
+                "visited_on": "2025-05-01",
+                "trip_id": trip["id"],
+                "rating": 5,
+                "photo_ids": [photo["id"]],
+            },
+        )
+        self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": kazan["place_id"]},
+                "visited_on": "2025-06-01",
+                "trip_id": trip["id"],
+                "rating": 4,
+            },
+        )
+
+        second = self.register("analytics_second")
+        self.call("PATCH", "/auth/me", json={"home_region_code": "RU-TA"})
+        self.call(
+            "POST",
+            "/visits",
+            201,
+            json={
+                "location": {"place_id": suzdal["place_id"]},
+                "visited_on": "2025-05-15",
+                "rating": 3,
+            },
+        )
+
+        self.assertEqual(
+            self.client.get(API + "/analytics/export").status_code, 401
+        )
+        self.assertEqual(
+            self.client.get(
+                API + "/analytics/export", headers={"X-Analytics-Token": "wrong"}
+            ).status_code,
+            401,
+        )
+        with patch.object(config, "ANALYTICS_EXPORT_TOKEN", ""):
+            self.assertEqual(
+                self.client.get(API + "/analytics/export", headers=header).status_code,
+                503,
+            )
+
+        response = self.client.get(API + "/analytics/export", headers=header)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers["content-type"].startswith("application/zip"))
+        self.assertIn("byl-analytics-start_latest.zip", response.headers["content-disposition"])
+
+        archive = zipfile.ZipFile(io.BytesIO(response.content))
+        names = set(archive.namelist())
+        self.assertTrue(
+            {
+                "destinations.csv",
+                "cities.csv",
+                "routes.csv",
+                "seasonality.csv",
+                "seasonality_regions.csv",
+                "summary.csv",
+                "data_dictionary.csv",
+                "manifest.json",
+            }.issubset(names)
+        )
+
+        def csv_rows(name):
+            text = archive.read(name).decode("utf-8-sig")
+            return list(csv.DictReader(io.StringIO(text)))
+
+        destinations = {row["region_code"]: row for row in csv_rows("destinations.csv")}
+        self.assertEqual(destinations["RU-VLA"]["visits"], "2")
+        self.assertEqual(destinations["RU-VLA"]["unique_travelers"], "2")
+        self.assertEqual(destinations["RU-VLA"]["repeat_travelers"], "0")
+        self.assertEqual(destinations["RU-VLA"]["photos"], "1")
+        self.assertEqual(destinations["RU-VLA"]["trips"], "1")
+        self.assertEqual(destinations["RU-VLA"]["avg_rating"], "4.0")
+        self.assertEqual(destinations["RU-TA"]["visits"], "1")
+        self.assertEqual(destinations["RU-TA"]["unique_travelers"], "1")
+
+        cities = {row["city_name"]: row for row in csv_rows("cities.csv")}
+        self.assertEqual(cities["Суздаль"]["visits"], "2")
+        self.assertEqual(cities["Суздаль"]["unique_travelers"], "2")
+        self.assertEqual(cities["Суздаль"]["photos"], "1")
+        self.assertEqual(cities["Казань"]["visits"], "1")
+
+        routes = {
+            (row["home_region_code"], row["destination_region_code"]): row
+            for row in csv_rows("routes.csv")
+        }
+        self.assertEqual(
+            set(routes),
+            {("RU-MOW", "RU-VLA"), ("RU-MOW", "RU-TA"), ("RU-TA", "RU-VLA")},
+        )
+        self.assertEqual(routes[("RU-MOW", "RU-VLA")]["travelers"], "1")
+        self.assertEqual(routes[("RU-MOW", "RU-VLA")]["photos"], "1")
+        self.assertEqual(routes[("RU-MOW", "RU-TA")]["trips"], "1")
+
+        seasonality = {row["year_month"]: row for row in csv_rows("seasonality.csv")}
+        self.assertEqual(seasonality["2025-05"]["visits"], "2")
+        self.assertEqual(seasonality["2025-05"]["travelers"], "2")
+        self.assertEqual(seasonality["2025-05"]["photos"], "1")
+        self.assertEqual(seasonality["2025-06"]["visits"], "1")
+        self.assertEqual(seasonality["2025-06"]["trips"], "1")
+
+        seasonality_regions = {
+            (row["year_month"], row["region_code"]): row
+            for row in csv_rows("seasonality_regions.csv")
+        }
+        self.assertEqual(seasonality_regions[("2025-05", "RU-VLA")]["visits"], "2")
+        self.assertEqual(seasonality_regions[("2025-06", "RU-TA")]["visits"], "1")
+
+        summary_row = csv_rows("summary.csv")[0]
+        self.assertEqual(summary_row["travelers"], "2")
+        self.assertEqual(summary_row["visits"], "3")
+        self.assertEqual(summary_row["trips"], "1")
+        self.assertEqual(summary_row["photos"], "1")
+        self.assertEqual(summary_row["regions"], "2")
+        self.assertEqual(summary_row["cities"], "2")
+        self.assertEqual(summary_row["avg_rating"], "4.0")
+        self.assertEqual(summary_row["min_group_size"], "1")
+
+        manifest = json.loads(archive.read("manifest.json"))
+        self.assertEqual(manifest["schema_version"], "1.0")
+        self.assertTrue(manifest["privacy"]["aggregates_only"])
+        self.assertTrue(manifest["privacy"]["no_pii"])
+        self.assertEqual(manifest["privacy"]["min_group_size"], 1)
+        self.assertEqual(
+            {item["name"] for item in manifest["files"]},
+            {
+                "destinations.csv",
+                "cities.csv",
+                "routes.csv",
+                "seasonality.csv",
+                "seasonality_regions.csv",
+                "summary.csv",
+                "data_dictionary.csv",
+            },
+        )
+        self.assertTrue(csv_rows("data_dictionary.csv"))
+        all_text = b"".join(archive.read(name) for name in names if not name.endswith(".zip"))
+        self.assertNotIn(first["user"]["email"].encode(), all_text)
+        self.assertNotIn(second["user"]["email"].encode(), all_text)
+
+        filtered = self.client.get(
+            API + "/analytics/export",
+            headers=header,
+            params={"date_from": "2025-06-01", "date_to": "2025-06-01"},
+        )
+        self.assertEqual(filtered.status_code, 200)
+        self.assertIn("2025-06-01_2025-06-01", filtered.headers["content-disposition"])
+        filtered_archive = zipfile.ZipFile(io.BytesIO(filtered.content))
+        filtered_summary = next(
+            csv.DictReader(
+                io.StringIO(filtered_archive.read("summary.csv").decode("utf-8-sig"))
+            )
+        )
+        self.assertEqual(filtered_summary["visits"], "1")
+        self.assertEqual(filtered_summary["travelers"], "1")
+        self.assertEqual(filtered_summary["regions"], "1")
+        filtered_destinations = list(
+            csv.DictReader(
+                io.StringIO(
+                    filtered_archive.read("destinations.csv").decode("utf-8-sig")
+                )
+            )
+        )
+        self.assertEqual(
+            [row["region_code"] for row in filtered_destinations], ["RU-TA"]
+        )
+
+        self.assertEqual(
+            self.client.get(
+                API + "/analytics/export",
+                headers=header,
+                params={"date_from": "2025-06-02", "date_to": "2025-06-01"},
+            ).status_code,
+            422,
+        )
+
+        summary = self.call("GET", "/analytics/summary", headers=header)
+        self.assertEqual(summary["schema_version"], "1.0")
+        self.assertEqual(summary["summary"]["travelers"], 2)
+        self.assertEqual(summary["summary"]["visits"], 3)
+        self.assertEqual(summary["destinations"][0]["region_code"], "RU-VLA")
+        self.assertEqual(len(summary["routes"]), 3)
+        self.assertEqual(
+            self.client.get(
+                API + "/analytics/summary", params={"token": token}
+            ).status_code,
+            200,
+        )
+
+        with patch.object(config, "ANALYTICS_MIN_GROUP_SIZE", 2):
+            limited = self.call("GET", "/analytics/summary", headers=header)
+        self.assertEqual(
+            [row["region_code"] for row in limited["destinations"]], ["RU-VLA"]
+        )
+        self.assertEqual(limited["suppressed"]["destinations"], 1)
+        self.assertEqual(limited["suppressed"]["routes"], 3)
+        self.assertEqual(
+            [row["year_month"] for row in limited["seasonality"]], ["2025-05"]
+        )
+
     def test_map_comparison(self):
         self.call("GET", "/map/compare?friend_id=1", 401)
         me = self.register("compare_me")

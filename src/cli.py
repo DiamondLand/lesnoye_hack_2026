@@ -11,7 +11,7 @@ from uvicorn import run
 
 from middleware import ProxyPrefixMiddleware, TimeMiddleware
 from my_logger import logger
-from src.api.v1 import auth, photo, profile, travel
+from src.api.v1 import analytics, auth, photo, profile, travel
 from src.api.v1 import map as travel_map
 from src.core import config
 from src.core.lifespan import lifecycle
@@ -65,6 +65,7 @@ app.include_router(travel.router, prefix="/api/v1", tags=["Дневник и п�
 app.include_router(photo.router, prefix="/api/v1/photos", tags=["Фотографии"])
 app.include_router(travel_map.router, prefix="/api/v1", tags=["Карта и прогресс"])
 app.include_router(profile.router, prefix="/api/v1", tags=["Личный кабинет"])
+app.include_router(analytics.router, prefix="/api/v1", tags=["Аналитика"])
 if FRONTEND_DIR.is_dir():
     app.mount(
         "/",
