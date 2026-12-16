@@ -2,6 +2,7 @@ from collections import defaultdict
 from datetime import date
 
 from fastapi import HTTPException
+from tortoise.expressions import F
 from tortoise.transactions import in_transaction
 
 from src.database.travel_models import PhotoORM, TripORM, VisitORM
@@ -141,6 +142,11 @@ class VisitService:
             )
             if schema.trip_id and "position" not in schema.model_fields_set:
                 values["position"] = await _next_position(user_id, schema.trip_id)
+            elif schema.trip_id and "position" in schema.model_fields_set:
+                await VisitORM.filter(
+                    user_id=user_id, trip_id=schema.trip_id, is_deleted=False,
+                    position__gte=values["position"],
+                ).update(position=F("position") + 1)
             visit = await VisitORM.create(user_id=user_id, **values)
             if schema.photo_ids:
                 await _set_photos(visit, schema.photo_ids)
@@ -194,6 +200,10 @@ class VisitService:
             )
             if not visit:
                 raise VisitNotFoundException
+            location_changed = any(
+                field in values and getattr(visit, field) != values[field]
+                for field in ("place_id", "city_id", "kind", "name", "latitude", "longitude", "region_code")
+            )
             if visit.planned and "trip_id" in values and values["trip_id"] is None:
                 raise HTTPException(422, "Место маршрута должно оставаться в поездке")
             if schema.location:
@@ -218,7 +228,7 @@ class VisitService:
                 await _set_photos(visit, schema.photo_ids)
             await visit.save()
             result = (await _serialize_visits(user_id, [visit]))[0]
-        if not visit.planned:
+        if not visit.planned and location_changed:
             await AchievementService.sync(user_id)
         return result
 

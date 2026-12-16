@@ -5,7 +5,8 @@ import { api, useApi } from './api';
 import type { MapData, Place, User } from './types';
 import type { AddVisit } from './Journal';
 import { Empty, Failure, Loading, useNotice } from './ui';
-import { MapAttribution, mapColors, RussiaMap } from './TravelMap';
+import { mapColors, RussiaMap } from './TravelMap';
+import { Select } from './Select';
 interface Side {
   user_id: number;
   display_name: string | null;
@@ -202,20 +203,12 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
                   Оба
                 </span>
               </div>
-              <MapAttribution />
             </div>
           </section>
           <div className="section-heading">
             <h2>Города двух историй</h2>
-            <select
-              aria-label="Какие города показать"
-              value={filter}
-              onChange={(e) => setFilter(e.target.value as typeof filter)}
-            >
-              <option value="common_cities">Общие города ({data.common_cities.length})</option>
-              <option value="only_me">Только у меня ({data.only_me.length})</option>
-              <option value="only_friend">Только у друга ({data.only_friend.length})</option>
-            </select>
+            <Select label="Какие города показать" value={filter} onChange={(value) => setFilter(value as typeof filter)}
+              options={[{ value: 'common_cities', label: `Общие города (${data.common_cities.length})` }, { value: 'only_me', label: `Только у меня (${data.only_me.length})` }, { value: 'only_friend', label: `Только у друга (${data.only_friend.length})` }]} />
           </div>
           <div className="compare-cities">
             {data[filter].map((p) => (

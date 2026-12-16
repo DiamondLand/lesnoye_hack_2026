@@ -1,11 +1,13 @@
 import asyncio
 import hashlib
 import hmac
+import smtplib
 from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
 from tortoise.expressions import F
 
+from src.core import config
 from src.core.config import SECRET_KEY
 from src.database.auth_models import EmailCodeORM, UserORM
 from src.schema.auth_schema import CodeSchema
@@ -32,6 +34,8 @@ PURPOSE_REQUIRES_EXISTING_USER = {
 async def send_confirmation_code(email: str, purpose: str) -> dict[str, str] | str:
     """Создать код, сохранить его и отправить на почту."""
     result = {"message": "Если действие доступно, код отправлен на почту"}
+    if config.MODE == "DEV" and config.MAIL_CODE_TO_CONSOLE:
+        result = {"message": "Если действие доступно, код показан в консоли backend. Письмо может не прийти."}
     if purpose not in PURPOSE_REQUIRES_EXISTING_USER:
         raise ValueError(f"Неизвестное назначение кода: {purpose}")
     exists = await UserORM.filter(email=email, is_deleted=False).exists()
@@ -58,7 +62,9 @@ async def send_confirmation_code(email: str, purpose: str) -> dict[str, str] | s
 
     try:
         await asyncio.to_thread(MailService.send_code, email, purpose, code)
-    except (OSError, ValueError, HTTPException) as exc:
+    except (OSError, ValueError, HTTPException, smtplib.SMTPException) as exc:
+        if config.MODE == "DEV" and config.MAIL_CODE_TO_CONSOLE:
+            return result
         await EmailCodeORM.filter(email=email, purpose=purpose, code_hash=encoded).delete()
         raise HTTPException(503, "Не удалось отправить письмо") from exc
     return result

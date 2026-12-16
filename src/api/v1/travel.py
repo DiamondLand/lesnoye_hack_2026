@@ -1,15 +1,18 @@
 from fastapi import APIRouter, Query, status
 
 from src.schema.travel_schema import (
+    RouteLegSchema,
     RouteSchema,
     TripCreateSchema,
     TripReorderSchema,
     TripSchema,
+    TripTransportSchema,
     TripUpdateSchema,
     VisitCreateSchema,
     VisitSchema,
     VisitUpdateSchema,
 )
+from src.service.routing_service import RoutingService
 from src.service.trip_service import TripService
 from src.service.visit_service import VisitService
 from src.utils.depends import CurrentUser
@@ -91,6 +94,21 @@ async def list_trips(
 )
 async def get_trip(trip_id: int, user: CurrentUser):
     return await TripService.route(user.id, trip_id)
+
+
+@router.get("/trips/{trip_id}/leg", response_model=RouteLegSchema)
+async def trip_leg(
+    trip_id: int, user: CurrentUser,
+    from_visit_id: int = Query(..., ge=1), to_visit_id: int = Query(..., ge=1),
+):
+    return await RoutingService.leg(user.id, trip_id, from_visit_id, to_visit_id)
+
+
+@router.put("/trips/{trip_id}/transport", status_code=204)
+async def trip_transport(trip_id: int, schema: TripTransportSchema, user: CurrentUser):
+    await TripService.transport(
+        user.id, trip_id, schema.from_visit_id, schema.to_visit_id, schema.mode
+    )
 
 
 @router.patch("/trips/{trip_id}", response_model=TripSchema, summary="Изменить поездку")

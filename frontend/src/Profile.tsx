@@ -4,6 +4,7 @@ import { api, date, refresh, send, setToken, useApi } from './api';
 import type { AuthSession, MapData, Session, Settings, User } from './types';
 import { download } from './Photos';
 import { Failure, Loading, Modal, ProtectedImage, useAction, useNotice } from './ui';
+import { Select } from './Select';
 import {
   getTelegramMiniAppData,
   TelegramLoginButton,
@@ -164,14 +165,8 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
           </label>
           <label>
             Домашний регион
-            <select value={region} onChange={(e) => setRegion(e.target.value)}>
-              <option value="">Не указан</option>
-              {regions.data?.regions.map((r) => (
-                <option key={r.region_code} value={r.region_code}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
+            <Select label="Домашний регион" value={region} onChange={setRegion}
+              options={[{ value: '', label: 'Не указан' }, ...(regions.data?.regions || []).map((r) => ({ value: r.region_code, label: r.name }))]} />
           </label>
           <div>
             <button className="button primary" disabled={action.busy}>
@@ -199,22 +194,15 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
                   <strong>Оформление</strong>
                   <small>Светлая, тёмная или системная тема</small>
                 </span>
-                <select
-                  aria-label="Оформление"
-                  value={settings.data.map_theme}
-                  disabled={action.busy}
-                  onChange={(e) =>
+                <Select label="Оформление" value={settings.data.map_theme} disabled={action.busy}
+                  onChange={(value) =>
                     void action.run(async () => {
-                      await send('/settings', { map_theme: e.target.value }, 'PATCH');
+                      await send('/settings', { map_theme: value }, 'PATCH');
                       void refresh();
                       notice('Оформление сохранено');
                     })
                   }
-                >
-                  <option value="dark">Тёмное</option>
-                  <option value="light">Светлое</option>
-                  <option value="system">Как на устройстве</option>
-                </select>
+                  options={[{ value: 'dark', label: 'Тёмное' }, { value: 'light', label: 'Светлое' }, { value: 'system', label: 'Как на устройстве' }]} />
               </label>
               {(
                 [

@@ -454,6 +454,18 @@ class TravelTest(unittest.TestCase):
         self.call("POST", "/auth/code", 429, json={"email": email, "purpose": "register"})
         self.mail.assert_not_called()
 
+    def test_dev_console_code_survives_smtp_failure(self):
+        email = "smtp_fallback@example.org"
+        self.mail.side_effect = OSError("SMTP unavailable")
+        with patch.object(config, "MODE", "DEV"), patch.object(config, "MAIL_CODE_TO_CONSOLE", True):
+            response = self.call("POST", "/auth/code", json={"email": email, "purpose": "register"})
+        self.assertIn("консоли", response["message"])
+        code = self.mail.call_args.args[-1]
+        self.mail.side_effect = None
+        self.call("POST", "/auth/register", 201, json={
+            "email": email, "password": "Test-pass-25", "code": code,
+        })
+
     def test_hashlib_passwords(self):
         first = hash_password("Test-pass-25")
         second = hash_password("Test-pass-25")
@@ -947,6 +959,32 @@ class TravelTest(unittest.TestCase):
 
         self.register("route_order_other")
         self.call("PUT", f"/trips/{trip_id}/order", 404, json={"visit_ids": ids})
+
+    def test_trip_transport_persistence_and_ownership(self):
+        self.register("trip_transport_owner")
+        trip = self.call("POST", "/trips", 201, json={"title": "Смешанный маршрут"})
+        visits = []
+        for name in ("Суздаль", "Казань", "Владимир"):
+            place = self.call("GET", "/places", params={"q": name, "kind": "city"})[0]
+            visits.append(self.call("POST", "/visits", 201, json={
+                "location": {"place_id": place["place_id"]}, "trip_id": trip["id"], "planned": True,
+            }))
+        a, b, c = [v["id"] for v in visits]
+        path = f"/trips/{trip['id']}"
+        choice = {"from_visit_id": a, "to_visit_id": b, "mode": "boat"}
+        self.call("PUT", path + "/transport", 204, json=choice)
+        self.assertEqual(self.call("GET", path)["transport_modes"][f"{a}:{b}"], "boat")
+        result = self.call("GET", path + "/leg", params={"from_visit_id": a, "to_visit_id": b})
+        self.assertEqual((result["mode"], result["status"]), ("boat", "planned"))
+        self.call("PUT", path + "/transport", 422, json={**choice, "mode": "invalid"})
+        self.call("PUT", path + "/transport", 422, json={**choice, "to_visit_id": c})
+        self.call("PUT", path + "/order", 204, json={"visit_ids": [a, c, b]})
+        self.call("GET", path + "/leg", 422, params={"from_visit_id": a, "to_visit_id": b})
+        self.call("PUT", path + "/order", 204, json={"visit_ids": [a, b, c]})
+        self.assertEqual(self.call("GET", path)["transport_modes"][f"{a}:{b}"], "boat")
+        self.register("trip_transport_other")
+        self.call("PUT", path + "/transport", 404, json=choice)
+        self.call("GET", path + "/leg", 404, params={"from_visit_id": a, "to_visit_id": b})
 
     def test_trip_planning_is_not_visited(self):
         self.register("trip_planning_user")
@@ -1876,7 +1914,17 @@ class MailTest(unittest.TestCase):
                 MailService.send_code("demo@example.org", "register", "012345")
             path = next(Path(directory).glob("*.eml"))
             message = BytesParser(policy=policy.default).parsebytes(path.read_bytes())
-            self.assertIn("012345", message.get_content())
+            self.assertIn("012345", message.get_body(preferencelist=("plain",)).get_content())
+            registration_html = message.get_body(preferencelist=("html",)).get_content()
+            self.assertIn("Подтвердите регистрацию", registration_html)
+            MailService.send_code("demo@example.org", "password", "654321")
+            recovery_path = next(item for item in Path(directory).glob("*.eml") if item != path)
+            recovery = BytesParser(policy=policy.default).parsebytes(recovery_path.read_bytes())
+            recovery_html = recovery.get_body(preferencelist=("html",)).get_content()
+            self.assertIn("Восстановление пароля", recovery_html)
+            self.assertIn("654321", recovery_html)
+            self.assertIn("background-color:#103f30", registration_html)
+            self.assertIn("background-color:#103f30", recovery_html)
             with patch.object(config, "MODE", "PROD"), self.assertRaises(HTTPException):
                 MailService.send_code("demo@example.org", "register", "999999")
 
@@ -1903,4 +1951,4 @@ class MailTest(unittest.TestCase):
         message = client.send_message.call_args.args[0]
         self.assertEqual(message["From"], "noreply@testdomain.com")
         self.assertEqual(message["To"], "user@example.org")
-        self.assertIn("SMTP работает", message.get_content())
+        self.assertIn("SMTP работает", message.get_body(preferencelist=("plain",)).get_content())

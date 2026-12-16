@@ -17,6 +17,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
   const [sent, setSent] = useState(false);
   const [show, setShow] = useState(false);
   const [sentAt, setSentAt] = useState(0);
+  const [deliveryMessage, setDeliveryMessage] = useState('');
   const { busy, error, run, setError } = useAction();
   const telegramConfig = useApi<TelegramConfig>('/auth/telegram/config');
   const miniAppData = getTelegramMiniAppData();
@@ -31,6 +32,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
     setSent(false);
     setPassword('');
     setCode('');
+    setDeliveryMessage('');
     setError(null);
   }
   async function login(session: Session) {
@@ -73,7 +75,8 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
             e.preventDefault();
             void run(async () => {
               if (mode !== 'login' && !sent) {
-                await send('/auth/code', { email, purpose: mode });
+                const response = await send<{ message: string }>('/auth/code', { email, purpose: mode });
+                setDeliveryMessage(response.message);
                 setSent(true);
                 setSentAt(Date.now());
                 return;
@@ -159,7 +162,7 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="6 цифр"
                   />
-                  <small>Письмо отправлено на {email}. Код действует 10 минут.</small>
+                  <small>{deliveryMessage} Код действует 10 минут.</small>
                 </label>
               )}
             </>
@@ -197,7 +200,8 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                 void run(async () => {
                   if (Date.now() - sentAt < 60_000)
                     throw new Error('Повторная отправка доступна через минуту после предыдущей.');
-                  await send('/auth/code', { email, purpose: mode });
+                  const response = await send<{ message: string }>('/auth/code', { email, purpose: mode });
+                  setDeliveryMessage(response.message);
                   setSentAt(Date.now());
                 })
               }

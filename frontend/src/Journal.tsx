@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowDown,
@@ -13,11 +13,44 @@ import {
   Trash2,
 } from 'lucide-react';
 import { api, date, refresh, send, useAll, useApi } from './api';
-import type { Route, Trip, Visit } from './types';
+import type { Place, Route, Trip, Visit } from './types';
 import type { VisitSeed } from './VisitEditor';
 import { Empty, Failure, Loading, Modal, ProtectedImage, useAction, useNotice } from './ui';
 import { TravelMap } from './TravelMap';
+import { Select } from './Select';
 export type AddVisit = (seed?: VisitSeed) => void;
+function NearbyStops({ from, to, position, tripId, cities, regions, existing, onAdd }: {
+  from: Visit; to: Visit; position: number; tripId: number;
+  cities: Place[]; regions: Map<string, string>; existing: Set<string>; onAdd: AddVisit;
+}) {
+  const lat = (from.latitude + to.latitude) / 2 * Math.PI / 180;
+  const scaleX = 111 * Math.cos(lat);
+  const dx = (to.longitude - from.longitude) * scaleX;
+  const dy = (to.latitude - from.latitude) * 111;
+  const distance = Math.hypot(dx, dy);
+  const width = Math.min(90, Math.max(25, distance * .12));
+  const nearby = distance < 20 ? [] : cities.flatMap((city) => {
+    if (!city.place_id || existing.has(city.place_id)) return [];
+    const x = (city.longitude - from.longitude) * scaleX;
+    const y = (city.latitude - from.latitude) * 111;
+    const progress = (x * dx + y * dy) / (distance * distance);
+    const deviation = Math.abs(x * dy - y * dx) / distance;
+    return progress > .08 && progress < .92 && deviation < width
+      ? [{ city, progress, deviation }] : [];
+  }).sort((a, b) => a.deviation - b.deviation).slice(0, 8)
+    .sort((a, b) => a.progress - b.progress);
+  if (!nearby.length) return <div className="route-suggestions muted">Между {from.name} и {to.name} вариантов заезда рядом с направлением пока нет.</div>;
+  return <details className="route-suggestions">
+    <summary>Куда заехать между {from.name} и {to.name} <span>{nearby.length} городов</span></summary>
+    <p>Города рядом с направлением поездки. Дороги и доступность проезда здесь не проверяются.</p>
+    <div className="route-suggestion-list">{nearby.map(({ city }) => <div key={city.place_id}>
+      <span><strong>{city.name}</strong><small>{regions.get(city.region_code) || city.region_code}</small></span>
+      <button type="button" className="text-button" onClick={() => onAdd({ place: city, tripId, position })}>
+        <Plus size={15} /> Заехать
+      </button>
+    </div>)}</div>
+  </details>;
+}
 export function VisitCard({
   visit,
   onEdit,
@@ -213,35 +246,24 @@ export function Diary({ onAdd }: { onAdd: AddVisit }) {
             setPage(1);
           }}
         />
-        <select
-          aria-label="Год посещения"
+        <Select
+          label="Год посещения"
           value={year}
-          onChange={(e) => {
-            setYear(e.target.value);
+          onChange={(value) => {
+            setYear(value);
             setPage(1);
           }}
-        >
-          <option value="">Все годы</option>
-          {[...new Set(visits.data.map((v) => v.visited_on.slice(0, 4)))]
-            .sort()
-            .reverse()
-            .map((y) => (
-              <option key={y}>{y}</option>
-            ))}
-        </select>
-        <select
-          aria-label="Регион"
+          options={[{ value: '', label: 'Все годы' }, ...[...new Set(visits.data.map((v) => v.visited_on.slice(0, 4)))].sort().reverse().map((y) => ({ value: y, label: y }))]}
+        />
+        <Select
+          label="Регион"
           value={region}
-          onChange={(e) => {
-            setRegion(e.target.value);
+          onChange={(value) => {
+            setRegion(value);
             setPage(1);
           }}
-        >
-          <option value="">Все регионы</option>
-          {[...new Set(visits.data.map((v) => v.region_code))].sort().map((r) => (
-            <option key={r}>{r}</option>
-          ))}
-        </select>
+          options={[{ value: '', label: 'Все регионы' }, ...[...new Set(visits.data.map((v) => v.region_code))].sort().map((r) => ({ value: r, label: r }))]}
+        />
       </div>
       {filtered.length ? (
         <div className="card-grid">
@@ -440,6 +462,8 @@ export function Trips() {
 export function TripPage({ onAdd }: { onAdd: AddVisit }) {
   const { id } = useParams();
   const trip = useApi<Route>(`/trips/${id}`);
+  const cities = useAll<Place>('/places?kind=city');
+  const regions = useAll<Place>('/places?kind=region');
   const [edit, setEdit] = useState(false);
   const [selected, setSelected] = useState<Visit | null>(null);
   const [ordered, setOrdered] = useState<Visit[] | null>(null);
@@ -452,10 +476,12 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
   useEffect(() => {
     if (trip.data) setOrdered(trip.data.visits);
   }, [trip.data]);
+  const visits = ordered ?? trip.data?.visits ?? [];
   if (trip.isPending) return <Loading />;
   if (trip.error) return <Failure error={trip.error} retry={() => void trip.refetch()} />;
   const t = trip.data;
-  const visits = ordered ?? t.visits;
+  const regionNames = new Map(regions.data?.map((region) => [region.region_code, region.name]));
+  const existingPlaces = new Set(visits.map((visit) => visit.place_id).filter((place): place is string => !!place));
   const moveVisit = (from: number, to: number) => {
     if (from === to || to < 0 || to >= visits.length) return;
     const next = [...visits];
@@ -490,7 +516,8 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
           </button>
         </div>
       </div>
-      <TravelMap route={visits} onAdd={(place) => onAdd({ place, tripId: t.id })} />
+      <TravelMap route={visits} routeLine={false}
+        onAdd={(place) => onAdd({ place, tripId: t.id })} />
       <div className="route-add-row">
         <button className="button primary" onClick={() => onAdd({ tripId: t.id })}>
           <Plus size={16} />
@@ -500,7 +527,7 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
       <div className="section-heading">
         <div>
           <h2>Маршрут путешествия</h2>
-          <p>Перетащите блоки или используйте стрелки, чтобы изменить порядок остановок</p>
+          <p>Точки идут по порядку — между соседними городами можно продолжить путь.</p>
         </div>
         <span className="muted">{visits.length} локаций</span>
       </div>
@@ -508,6 +535,10 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
       {visits.length ? (
         <div className="route-list">
           {visits.map((v, i) => (
+            <Fragment key={v.id}>
+            {i > 0 && <div className="route-arrow" aria-hidden="true"><ArrowDown size={22} /></div>}
+            {i > 0 && cities.data && <NearbyStops from={visits[i - 1]} to={v} position={i}
+              tripId={t.id} cities={cities.data} regions={regionNames} existing={existingPlaces} onAdd={onAdd} />}
             <article
               className={`route-item panel ${dragId === v.id ? 'dragging' : ''} ${overId === v.id && dragId !== v.id ? 'drag-over' : ''}`}
               key={v.id}
@@ -615,6 +646,7 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
                 )}
               </div>
             </article>
+            </Fragment>
           ))}
         </div>
       ) : (

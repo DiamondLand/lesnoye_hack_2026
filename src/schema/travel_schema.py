@@ -134,12 +134,39 @@ class TripReorderSchema(InputSchema):
     visit_ids: list[Annotated[int, Field(ge=1)]] = Field(min_length=1, max_length=500)
 
 
+TransportMode = Literal["auto", "car", "plane", "boat"]
+
+
+class TripTransportSchema(InputSchema):
+    from_visit_id: int = Field(ge=1)
+    to_visit_id: int = Field(ge=1)
+    mode: TransportMode
+
+
+class RouteSectionSchema(BaseModel):
+    mode: Literal["car", "plane", "boat"]
+    coordinates: list[tuple[Longitude, Latitude]]
+
+
+class RouteLegSchema(BaseModel):
+    from_visit_id: int
+    to_visit_id: int
+    requested_mode: TransportMode
+    mode: Literal["car", "plane", "boat"]
+    status: Literal["routed", "planned", "suggested", "unavailable"]
+    message: str
+    distance_m: float | None = None
+    duration_s: float | None = None
+    sections: list[RouteSectionSchema] = Field(default_factory=list)
+
+
 class TripSchema(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     title: str
     description: str | None
+    transport_modes: dict[str, TransportMode] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime
 

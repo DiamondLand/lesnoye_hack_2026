@@ -79,6 +79,7 @@ CORS_ALLOW_METHODS = list(_csv("CORS_ALLOW_METHODS"))
 CORS_ALLOW_HEADERS = list(_csv("CORS_ALLOW_HEADERS"))
 
 DATABASE_URL = _required("DATABASE_URL")
+ROUTING_URL = os.getenv("ROUTING_URL", "https://routing.openstreetmap.de/routed-car").rstrip("/")
 LOG_DIR = _required("LOG_DIR")
 LOG_LEVEL = _required("LOG_LEVEL").upper()
 FILE_LOG_LEVEL = _required("FILE_LOG_LEVEL").upper()

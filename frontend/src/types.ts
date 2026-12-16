@@ -39,6 +39,19 @@ export interface Trip {
   title: string;
   description: string | null;
   created_at: string;
+  transport_modes: Record<string, TransportMode>;
+}
+export type TransportMode = 'auto' | 'car' | 'plane' | 'boat';
+export interface RouteLeg {
+  from_visit_id: number;
+  to_visit_id: number;
+  requested_mode: TransportMode;
+  mode: Exclude<TransportMode, 'auto'>;
+  status: 'routed' | 'planned' | 'suggested' | 'unavailable';
+  message: string;
+  distance_m: number | null;
+  duration_s: number | null;
+  sections: { mode: Exclude<TransportMode, 'auto'>; coordinates: [number, number][] }[];
 }
 export interface Route extends Trip {
   visits: Visit[];

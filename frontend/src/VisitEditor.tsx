@@ -3,6 +3,7 @@ import { MapPin, Upload, X } from 'lucide-react';
 import { api, send, today, useAll, refresh } from './api';
 import type { Place, Photo, Trip, Visit } from './types';
 import { PlaceSearch } from './PlaceSearch';
+import { Select } from './Select';
 import { Failure, Modal, ProtectedImage, useAction, useNotice } from './ui';
 export interface VisitSeed {
   place?: Place;
@@ -10,6 +11,7 @@ export interface VisitSeed {
   photo?: Photo;
   tripId?: number;
   planning?: boolean;
+  position?: number;
 }
 export function VisitEditor({
   seed = {},
@@ -49,6 +51,7 @@ export function VisitEditor({
   };
   return (
     <Modal
+      className="visit-editor-modal"
       title={
         planning
           ? v
@@ -89,6 +92,7 @@ export function VisitEditor({
                 {
                   location,
                   trip_id: Number(tripId),
+                  ...(seed.position !== undefined && !v ? { position: seed.position } : {}),
                   ...(v ? {} : { planned: true }),
                 },
                 v ? 'PATCH' : 'POST',
@@ -247,14 +251,9 @@ export function VisitEditor({
               </label>
               <label>
                 Путешествие
-                <select value={tripId} onChange={(e) => setTripId(e.target.value)}>
-                  <option value="">Отдельное воспоминание</option>
-                  {trips.data?.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.title}
-                    </option>
-                  ))}
-                </select>
+                <Select label="Путешествие" value={tripId} onChange={setTripId}
+                  options={[{ value: '', label: 'Отдельное воспоминание' },
+                    ...(trips.data || []).map((t) => ({ value: String(t.id), label: t.title }))]} />
               </label>
             </div>
             <label className="memory-editor-field">
@@ -269,21 +268,14 @@ export function VisitEditor({
                 spellCheck
                 value={memory}
                 onChange={(e) => setMemory(e.target.value)}
-                placeholder="Опишите день так, чтобы через год снова услышать его звуки, увидеть свет и вспомнить главное…"
+                placeholder="Что хочется сохранить об этом дне?"
               />
-              <span className="memory-editor-hint">Можно писать в несколько абзацев — переносы сохранятся.</span>
             </label>
             <div className="form-row">
               <label>
                 Впечатление
-                <select value={rating} onChange={(e) => setRating(Number(e.target.value))}>
-                  <option value={0}>Без оценки</option>
-                  {[5, 4, 3, 2, 1].map((n) => (
-                    <option key={n} value={n}>
-                      {'★'.repeat(n)} — {n} из 5
-                    </option>
-                  ))}
-                </select>
+                <Select label="Впечатление" value={String(rating)} onChange={(value) => setRating(Number(value))}
+                  options={[{ value: '0', label: 'Без оценки' }, ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n} из 5` }))]} />
               </label>
               <label>
                 Эмоции через запятую
@@ -305,8 +297,12 @@ export function VisitEditor({
               </div>
               <div className="photo-picker">
                 {photos.map((id) => (
-                  <div key={id}>
+                  <div key={id} className={id === photos[0] ? 'is-cover' : ''}>
                     <ProtectedImage path={`/photos/${id}`} alt="Фото воспоминания" />
+                    <button type="button" className="photo-cover-choice" disabled={busy || upload.busy}
+                      onClick={() => setPhotos([id, ...photos.filter((photo) => photo !== id)])}>
+                      {id === photos[0] ? 'Обложка' : 'На обложку'}
+                    </button>
                     <button
                       type="button"
                       className="icon-button"

@@ -1,3 +1,5 @@
+from itertools import pairwise
+
 from fastapi import HTTPException
 from tortoise.transactions import in_transaction
 
@@ -8,6 +10,24 @@ from src.utils.exception import TripNotFoundException
 
 
 class TripService:
+    @staticmethod
+    async def transport(user_id: int, trip_id: int, source: int, target: int, mode: str):
+        async with in_transaction():
+            trip = await TripService.get(user_id, trip_id, lock=True)
+            route = await TripService.route(user_id, trip_id)
+            ids = [visit["id"] for visit in route["visits"]]
+            if (source, target) not in pairwise(ids):
+                raise HTTPException(422, "Выберите две соседние остановки маршрута")
+            # Keep choices attached to a directed pair when stops are reordered.
+            active = set(ids)
+            modes = {
+                key: value for key, value in trip.transport_modes.items()
+                if all(int(part) in active for part in key.split(":"))
+            }
+            modes[f"{source}:{target}"] = mode
+            trip.transport_modes = modes
+            await trip.save()
+
     @staticmethod
     async def create(user_id: int, schema: TripCreateSchema) -> TripORM:
         return await TripORM.create(user_id=user_id, **schema.model_dump())

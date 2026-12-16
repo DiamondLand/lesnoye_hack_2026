@@ -344,6 +344,7 @@ export function RussiaMap({
   onPlace,
   colors,
   route = false,
+  routeLine = true,
   label = 'Карта России',
 }: {
   regions?: Region[];
@@ -352,6 +353,7 @@ export function RussiaMap({
   onPlace?: (place: Place) => void;
   colors?: Record<string, string>;
   route?: boolean;
+  routeLine?: boolean;
   label?: string;
 }) {
   const geo = useApi<RegionMapData>('/regions.map.json');
@@ -384,25 +386,30 @@ export function RussiaMap({
     return { projection, features: geo.data.regions };
   }, [geo.data]);
   const routeMask = useMemo(
-    () => (generated ? buildRouteMask(generated.features) : null),
-    [generated],
+    () => (generated && route && routeLine !== false ? buildRouteMask(generated.features) : null),
+    [generated, route, routeLine],
   );
   const names = useMemo(
     () => new Map(regions?.map((r) => [normalizeRegionCode(r.region_code), r.name])),
     [regions],
   );
   const routePath = useMemo(() => {
-    if (!route || !generated) return null;
+    if (!route || routeLine === false || !generated) return null;
     const points = markers
       .map((p) => generated.projection([p.longitude, p.latitude]))
       .filter((point): point is Point => point !== null);
     return buildRoutePath(points, routeMask) || null;
-  }, [generated, markers, route, routeMask]);
+  }, [generated, markers, route, routeLine, routeMask]);
   if (geo.isPending) return <Loading />;
   if (geo.error) return <Failure error={geo.error} retry={() => void geo.refetch()} />;
   const unique = [
     ...new Map(markers.map((p) => [p.place_id || `${p.latitude},${p.longitude}`, p])).values(),
   ];
+  const routeStops = route && !routeLine ? markers.map((place, index) => ({
+    place,
+    index,
+    point: generated!.projection([place.longitude, place.latitude]),
+  })) : [];
   function changeZoom(next: number) {
     setZoom(Math.min(6, Math.max(1, next)));
     if (next <= 1) setPan({ x: 0, y: 0 });
@@ -603,17 +610,42 @@ export function RussiaMap({
                 />
               </>
             )}
-            {unique.map((p) => {
+            {routeStops.slice(1).map((stop, index) => {
+              const from = routeStops[index].point;
+              const to = stop.point;
+              if (!from || !to) return null;
+              const dx = to[0] - from[0];
+              const dy = to[1] - from[1];
+              const length = Math.hypot(dx, dy);
+              if (length < 1) return null;
+              const ux = dx / length;
+              const uy = dy / length;
+              const offset = Math.min(14 / zoom, length / 4);
+              const arrowX = from[0] + dx * .65;
+              const arrowY = from[1] + dy * .65;
+              const arrowSize = 6 / zoom;
+              return <g key={`${routeStops[index].place.id ?? index}-${stop.place.id ?? stop.index}`} pointerEvents="none">
+                <line x1={from[0] + ux * offset} y1={from[1] + uy * offset}
+                  x2={to[0] - ux * offset} y2={to[1] - uy * offset}
+                  stroke="#e1bd79" strokeWidth={2 / zoom} strokeDasharray={`${5 / zoom} ${4 / zoom}`}
+                  strokeLinecap="round" opacity=".9" />
+                <path d={`M ${arrowX + ux * arrowSize} ${arrowY + uy * arrowSize}
+                  L ${arrowX - ux * arrowSize - uy * arrowSize * .7} ${arrowY - uy * arrowSize + ux * arrowSize * .7}
+                  L ${arrowX - ux * arrowSize + uy * arrowSize * .7} ${arrowY - uy * arrowSize - ux * arrowSize * .7} Z`}
+                  fill="#e1bd79" stroke="#102c29" strokeWidth={1 / zoom} />
+              </g>;
+            })}
+            {(route && !routeLine ? markers : unique).map((p, index) => {
               const xy = generated!.projection([p.longitude, p.latitude]);
               if (!xy) return null;
               return (
                 <g
                   className="map-marker"
-                  key={p.place_id || `${p.latitude},${p.longitude}`}
+                  key={route && !routeLine ? `${p.id ?? index}-${index}` : p.place_id || `${p.latitude},${p.longitude}`}
                   transform={`translate(${xy[0]},${xy[1]})`}
                   role="button"
                   tabIndex={0}
-                  aria-label={p.name}
+                  aria-label={route && !routeLine ? `${index + 1}. ${p.name}` : p.name}
                   onClick={() => {
                     if (!drag.current?.moved) setActive(p);
                   }}
@@ -624,8 +656,12 @@ export function RussiaMap({
                     }
                   }}
                 >
-                  <circle r={9 / zoom} fill="transparent" />
-                  <circle r={4 / zoom} fill="#eff5d4" stroke="#193b32" strokeWidth={1.5 / zoom} />
+                  <circle r={(route && !routeLine ? 17 : 9) / zoom} fill="transparent" />
+                  {route && !routeLine ? <>
+                    <circle r={12 / zoom} fill="#e1bd79" stroke="#102c29" strokeWidth={2 / zoom} />
+                    <text textAnchor="middle" dominantBaseline="central" fill="#102c29"
+                      fontSize={11 / zoom} fontWeight="800" pointerEvents="none">{index + 1}</text>
+                  </> : <circle r={4 / zoom} fill="#eff5d4" stroke="#193b32" strokeWidth={1.5 / zoom} />}
                   <title>{p.name}</title>
                 </g>
               );
@@ -669,7 +705,9 @@ export function RussiaMap({
     </div>
   );
 }
-export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?: Visit[] }) {
+export function TravelMap({ onAdd, route, routeLine = true }: {
+  onAdd: (p: Place) => void; route?: Visit[]; routeLine?: boolean;
+}) {
   const [until, setUntil] = useState('');
   const [mode, setMode] = useState('regions');
   const [selected, setSelected] = useState<string | null>(null);
@@ -776,11 +814,13 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
         onRegion={setSelected}
         onPlace={onAdd}
         route={routePlanning}
+        routeLine={routeLine}
       />
       <div className="map-footer">
         <div className="map-legend">
           {routePlanning ? (
             <>
+              <span className="route-map-hint">Номера — порядок остановок · стрелки — переход к следующей точке</span>
               <span>
                 <i style={{ background: mapColors.empty }} />
                 Вне маршрута
@@ -803,7 +843,6 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
             </>
           )}
         </div>
-        <MapAttribution />
       </div>
       {region && (
         <div className="region-inspector">
@@ -891,24 +930,5 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
         </div>
       )}
     </section>
-  );
-}
-export function MapAttribution() {
-  return (
-    <small className="map-attribution">
-      Границы:{' '}
-      <a href="https://www.naturalearthdata.com/" target="_blank" rel="noreferrer">
-        Natural Earth
-      </a>
-      . Города:{' '}
-      <a href="https://github.com/hflabs/city" target="_blank" rel="noreferrer">
-        HFLabs
-      </a>{' '}
-      (
-      <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">
-        CC BY-SA 4.0
-      </a>
-      ).
-    </small>
   );
 }

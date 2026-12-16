@@ -1,14 +1,16 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Building2, Camera, MapPin, Plus } from 'lucide-react';
 import { useAll, useApi } from './api';
 import type { Achievement, Photo, Stats, Visit } from './types';
 import type { AddVisit } from './Journal';
-import { VisitCard } from './Journal';
+import { VisitCard, VisitDetails } from './Journal';
 import { TravelMap } from './TravelMap';
 import { badge } from './ProgressPages';
 import { Empty, Failure, Loading, Progress } from './ui';
 import { PlaceSearch } from './PlaceSearch';
 export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
+  const [selectedVisit, setSelectedVisit] = useState<Visit | null>(null);
   const stats = useApi<Stats>('/stats');
   const visits = useAll<Visit>('/visits');
   const photos = useAll<Photo>('/photos', 100);
@@ -136,7 +138,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
             .slice(-3)
             .reverse()
             .map((v) => (
-              <VisitCard key={v.id} visit={v} onEdit={onAdd} />
+              <VisitCard key={v.id} visit={v} onEdit={onAdd} onOpen={setSelectedVisit} />
             ))}
         </div>
       ) : (
@@ -151,6 +153,16 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
           Вспомните поездку, которую хочется сохранить. Дальнее путешествие или прогулка по
           соседнему городу — всё считается.
         </Empty>
+      )}
+      {selectedVisit && (
+        <VisitDetails
+          visit={selectedVisit}
+          onClose={() => setSelectedVisit(null)}
+          onEdit={(seed) => {
+            setSelectedVisit(null);
+            onAdd(seed);
+          }}
+        />
       )}
       <section className="districts panel">
         <div className="panel-heading">

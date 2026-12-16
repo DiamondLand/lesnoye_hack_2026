@@ -7,6 +7,7 @@ import type { Stamp, User } from './types';
 import type { AddVisit } from './Journal';
 import { Failure, Loading, Modal } from './ui';
 import { PassportStamp, stampKey } from './PassportStamp';
+import './passport.css';
 
 function useSinglePage() {
   const [single, setSingle] = useState(() => matchMedia('(max-width: 700px)').matches);

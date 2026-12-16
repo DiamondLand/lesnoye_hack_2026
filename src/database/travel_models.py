@@ -11,6 +11,7 @@ class TripORM(BaseORM):
     user = fields.ForeignKeyField("models.UserORM", related_name="trips")
     title: str = fields.CharField(max_length=150)
     description: str | None = fields.TextField(null=True)
+    transport_modes: dict = fields.JSONField(default=dict)
 
     class Meta:
         table = "trip"
