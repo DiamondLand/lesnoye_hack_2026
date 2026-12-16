@@ -1,9 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" role="img" aria-labelledby="title">
   <title>РСХБ</title>
-  <rect width="1200" height="280" fill="#fff"/>
   <rect x="6" y="8" width="56" height="264" fill="#ffca05"/>
   <rect x="84" y="8" width="74" height="264" fill="#a8d238"/>
   <rect x="180" y="8" width="104" height="264" fill="#218442"/>
-  <text x="322" y="78" fill="#218442" font-family="Arial,sans-serif" font-size="42" font-weight="700">©</text>
-  <text x="322" y="230" fill="#050505" font-family="Arial,sans-serif" font-size="222" font-weight="800" letter-spacing="-8">РСХБ</text>
+  <text x="322" y="78" fill="#a8d238" font-family="Arial,sans-serif" font-size="42" font-weight="700">©</text>
+  <text x="322" y="230" fill="#f5f0e2" font-family="Arial,sans-serif" font-size="222" font-weight="800" letter-spacing="-8">РСХБ</text>
 </svg>
