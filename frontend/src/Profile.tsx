@@ -85,7 +85,7 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
               const data = await api('/profile/export');
               download(
                 new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }),
-                'byl-my-travels.json',
+                'punktir-my-travels.json',
               );
               notice('Данные выгружены');
             })

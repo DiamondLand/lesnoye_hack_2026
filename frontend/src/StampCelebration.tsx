@@ -100,7 +100,7 @@ function StampImpression({ stamp }: { stamp: Stamp }) {
         <div className="passport-fresh-ink">
           <PassportStamp stamp={stamp} large />
         </div>
-        <span className="passport-impression-folio">БЫЛ. / Личная география</span>
+        <span className="passport-impression-folio">Пунктир / Личная география</span>
       </div>
       <div className="passport-stamp-tool" aria-hidden="true">
         <div className="passport-stamp-handle" />

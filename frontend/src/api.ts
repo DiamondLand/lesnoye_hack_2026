@@ -10,7 +10,12 @@ export const queryClient = new QueryClient({
     mutations: { retry: false },
   },
 });
-const TOKEN = 'byl.session';
+const TOKEN = 'punktir.session';
+const previousToken = sessionStorage.getItem('byl.session');
+if (previousToken) {
+  if (!sessionStorage.getItem(TOKEN)) sessionStorage.setItem(TOKEN, previousToken);
+  sessionStorage.removeItem('byl.session');
+}
 export const token = () => sessionStorage.getItem(TOKEN);
 export const setToken = (value: string | null) => {
   if (value) sessionStorage.setItem(TOKEN, value);
