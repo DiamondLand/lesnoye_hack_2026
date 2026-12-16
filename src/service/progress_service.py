@@ -1,9 +1,12 @@
+import json
 from collections import Counter
 from datetime import date
 
 from src.database.travel_models import VisitORM
 from src.schema.progress_schema import MarkerSchema
-from src.service.catalog_service import COLLECTIONS, catalog
+from src.service.catalog_service import COLLECTIONS, DATA, catalog
+
+ACHIEVEMENTS = json.loads((DATA / "achievements.json").read_text(encoding="utf-8"))
 
 LEVELS = (
     (0, "Новичок"),
@@ -106,32 +109,29 @@ class ProgressService:
     def achievements(self) -> list[dict]:
         districts = {catalog.districts[code] for code in self.regions}
         completed = sum(set(ids).issubset(self.opened) for ids in catalog.collections.values())
-        rules = [
-            ("first", "Первый шаг", "Добавить первое посещение", len(self.visits), 1),
-            ("cities", "Городской ритм", "Посетить 5 городов", len(self.cities), 5),
-            ("regions", "Широкий кругозор", "Открыть 10 регионов", len(self.regions), 10),
-            ("landmarks", "Искатель", "Отметить 3 достопримечательности", len(self.landmarks), 3),
-            (
-                "districts",
-                "От края до края",
-                "Побывать во всех федеральных округах",
-                len(districts),
-                len(set(catalog.districts.values())),
-            ),
-            ("collection", "Коллекционер", "Завершить одну коллекцию", completed, 1),
-            ("country", "Вся карта", "Открыть все регионы", len(self.regions), len(catalog.codes)),
-        ]
-        return [
-            {
-                "key": key,
-                "name": name,
-                "description": description,
-                "current": current,
-                "target": target,
-                "unlocked": current >= target,
-            }
-            for key, name, description, current, target in rules
-        ]
+        metrics = {
+            "visits": (len(self.visits), None),
+            "cities": (len(self.cities), None),
+            "regions": (len(self.regions), len(catalog.codes)),
+            "landmarks": (len(self.landmarks), None),
+            "districts": (len(districts), len(set(catalog.districts.values()))),
+            "collections": (completed, None),
+        }
+        result = []
+        for item in ACHIEVEMENTS:
+            current, total = metrics[item["metric"]]
+            target = total if item["target"] == "all" else item["target"]
+            result.append(
+                {
+                    "key": item["key"],
+                    "name": item["name"],
+                    "description": item["description"],
+                    "current": current,
+                    "target": target,
+                    "unlocked": current >= target,
+                }
+            )
+        return result
 
     def passport(self) -> list[dict]:
         return [

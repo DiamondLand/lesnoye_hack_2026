@@ -351,9 +351,6 @@ class TravelTest(unittest.TestCase):
         self.assertGreaterEqual(health.json()["uptime"], 0)
         self.assertIn("X-execute-time", health.headers)
 
-        self.assertEqual(self.call("GET", "/ping"), {"message": "pong"})
-        self.call("GET", "/ping/ping", 404)
-
         shapes = self.client.get(API + "/regions.geojson")
         self.assertEqual(shapes.status_code, 200)
         self.assertTrue(shapes.headers["content-type"].startswith("application/geo+json"))

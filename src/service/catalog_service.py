@@ -11,36 +11,8 @@ from src.schema.travel_schema import LocationSchema, PlaceSchema, SuggestionSche
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 REGION_FILE = DATA / "regions.geojson"
-COLLECTIONS = {
-    "golden_ring": "Золотое кольцо",
-    "heroes": "Города-герои",
-    "capitals": "Столицы регионов",
-    "nature": "Природные достопримечательности",
-    "history": "Исторические достопримечательности",
-}
-CITY_GROUPS = {
-    "golden_ring": {
-        "Сергиев Посад",
-        "Переславль-Залесский",
-        "Ростов",
-        "Ярославль",
-        "Кострома",
-        "Иваново",
-        "Суздаль",
-        "Владимир",
-    },
-    "heroes": {
-        "Москва",
-        "Санкт-Петербург",
-        "Волгоград",
-        "Севастополь",
-        "Керчь",
-        "Новороссийск",
-        "Тула",
-        "Мурманск",
-        "Смоленск",
-    },
-}
+COLLECTION_DEFINITIONS = json.loads((DATA / "collections.json").read_text(encoding="utf-8"))
+COLLECTIONS = {item["key"]: item["name"] for item in COLLECTION_DEFINITIONS}
 
 
 def _distance(place: PlaceSchema, latitude: float, longitude: float) -> float:
@@ -65,7 +37,9 @@ class CatalogService:
     def __init__(self) -> None:
         self.places: dict[str, PlaceSchema] = {}
         self.districts: dict[str, str] = {}
-        self.collections = {key: [] for key in COLLECTIONS}
+        self.collections = {
+            item["key"]: list(item["items"]) for item in COLLECTION_DEFINITIONS
+        }
         geometries = []
         for feature in json.loads(REGION_FILE.read_text(encoding="utf-8"))["features"]:
             code = feature["id"]
@@ -100,11 +74,6 @@ class CatalogService:
                 )
                 self.places[city_id] = city
                 self.local[city.region_code].append(city)
-                if row["capital"] == "1":
-                    self.collections["capitals"].append(city_id)
-                for key, names in CITY_GROUPS.items():
-                    if city.name in names:
-                        self.collections[key].append(city_id)
 
         with (DATA / "landmarks.csv").open(encoding="utf-8") as file:
             for row in csv.DictReader(file):
@@ -120,7 +89,6 @@ class CatalogService:
                 )
                 self.places[place_id] = place
                 self.local[place.region_code].append(place)
-                self.collections[row["theme"]].append(place_id)
 
     def search(
         self, query: str, kind: str | None, region: str | None, offset: int, limit: int

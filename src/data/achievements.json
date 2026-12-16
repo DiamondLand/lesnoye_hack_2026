@@ -1,0 +1,51 @@
+[
+  {
+    "key": "first",
+    "name": "Первый шаг",
+    "description": "Добавить первое посещение",
+    "metric": "visits",
+    "target": 1
+  },
+  {
+    "key": "cities",
+    "name": "Городской ритм",
+    "description": "Посетить 5 городов",
+    "metric": "cities",
+    "target": 5
+  },
+  {
+    "key": "regions",
+    "name": "Широкий кругозор",
+    "description": "Открыть 10 регионов",
+    "metric": "regions",
+    "target": 10
+  },
+  {
+    "key": "landmarks",
+    "name": "Искатель",
+    "description": "Отметить 3 достопримечательности",
+    "metric": "landmarks",
+    "target": 3
+  },
+  {
+    "key": "districts",
+    "name": "От края до края",
+    "description": "Побывать во всех федеральных округах",
+    "metric": "districts",
+    "target": "all"
+  },
+  {
+    "key": "collection",
+    "name": "Коллекционер",
+    "description": "Завершить одну коллекцию",
+    "metric": "collections",
+    "target": 1
+  },
+  {
+    "key": "country",
+    "name": "Вся карта",
+    "description": "Открыть все регионы",
+    "metric": "regions",
+    "target": "all"
+  }
+]

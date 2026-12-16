@@ -181,6 +181,8 @@ Email обязателен для каждого аккаунта, включа�
 в интерфейсе карты. Пересборка из скачанных исходных файлов выполняется командой
 `poetry run python tools/build_map.py city.csv ne_10m_admin_1_states_provinces.geojson`.
 Список достопримечательностей можно дополнять в `src/data/landmarks.csv`.
+Достижения настраиваются в `src/data/achievements.json`, состав коллекций — в
+`src/data/collections.json`.
 Приложению для работы карты не нужен сетевой геокодер.
 
 ## Развёртывание
