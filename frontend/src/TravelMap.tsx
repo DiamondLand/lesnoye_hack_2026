@@ -463,7 +463,7 @@ export function TravelMap({ onAdd, route }: { onAdd: (p: Place) => void; route?:
           {routePlanning ? (
             <>
               <span><i style={{ background: mapColors.empty }} />Вне маршрута</span>
-              <span><i style={{ background: mapColors.cities }} />На маршруте</span>
+              <span><i className="map-legend-scale" />Больше городов в маршруте → насыщеннее</span>
             </>
           ) : (
             <>
