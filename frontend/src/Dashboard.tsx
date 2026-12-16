@@ -41,7 +41,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
           </div>
         </div>
         <div className="stat level-stat">
-          <img src="/assets/crest.png" alt="" />
+                <img src="/assets/premium-crest-v2.png" alt="" />
           <div>
             <small>Ваш уровень</small>
             <strong>{s.level}</strong>

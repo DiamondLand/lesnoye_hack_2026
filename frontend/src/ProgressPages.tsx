@@ -5,19 +5,19 @@ import type { Achievement, Collection, Stamp } from './types';
 import type { AddVisit } from './Journal';
 import { Empty, Failure, Loading, Progress, useAction } from './ui';
 export const badge: Record<string, string> = {
-  first: 'ach-first',
-  cities: 'ach-traveler',
-  regions: 'ach-regions',
-  landmarks: 'ach-discoverer',
-  districts: 'ach-around',
-  collection: 'ach-golden',
-  country: 'ach-legend',
+  first: 'achievement-first-v2',
+  cities: 'achievement-cities-v2',
+  regions: 'achievement-regions-v2',
+  landmarks: 'achievement-landmarks-v2',
+  districts: 'achievement-districts-v2',
+  collection: 'achievement-collection-v2',
+  country: 'achievement-country-v2',
 };
 export function AchievementCard({ a }: { a: Achievement }) {
   return (
     <article className={`achievement-card panel ${a.unlocked ? 'unlocked' : 'locked'}`}>
       <div className="badge-wrap">
-        <img src={`/assets/${badge[a.key] || 'ach-discoverer'}.png`} alt="" />
+        <img src={`/assets/${badge[a.key] || 'achievement-landmarks-v2'}.png`} alt="" />
         {a.unlocked ? (
           <span className="badge-state">
             <Check size={14} />
@@ -51,7 +51,7 @@ export function Achievements() {
   return (
     <>
       <div className="progress-hero panel">
-        <img src="/assets/compass.png" alt="" />
+        <img src="/assets/premium-compass-v2.png" alt="" />
         <div>
           <h2>Каждое открытие имеет значение</h2>
           <p>
@@ -127,7 +127,7 @@ export function Collections({ onAdd }: { onAdd: AddVisit }) {
           <article className="panel collection-card" key={c.key}>
             <div className={`collection-art collection-art-${i % 3}`}>
               <img
-                src={`/assets/${['ach-golden', 'ach-power', 'ach-regions', 'ach-baikal', 'ach-chronicler'][i % 5]}.png`}
+                src={`/assets/${['achievement-collection-v2', 'achievement-country-v2', 'achievement-regions-v2', 'achievement-landmarks-v2', 'achievement-districts-v2'][i % 5]}.png`}
                 alt=""
               />
               {c.completed && (

@@ -200,8 +200,8 @@ export function Profile({ user, onLogout }: { user: User; onLogout: () => void }
                   ],
                   [
                     'private_profile',
-                    'Закрытый профиль',
-                    'Другие пользователи не смогут сравнить свою карту с вашей',
+                    'Скрывать мою карту от сравнения',
+                    'Другие путешественники не смогут сравнить с вами города',
                   ],
                 ] as const
               ).map(([key, title, description]) => (
