@@ -2811,8 +2811,7 @@ summary {
   overflow: hidden;
 }
 .auth-story:after {
-  background: url('/russia-outline.svg') 45% 28%/150% auto no-repeat;
-  opacity: 0.7;
+  background: none;
 }
 .auth-story-copy {
   position: relative;

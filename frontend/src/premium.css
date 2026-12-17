@@ -84,13 +84,13 @@ h2 { font-size: clamp(20px, 1.7vw, 27px); }
 .auth-story:after { opacity: .3; }
 .auth-story-copy { padding: 0 0 40px; margin-top: 0; }
 .auth-story h1 { font-size: clamp(40px, 4.6vw, 70px); letter-spacing: -0.01em; }
-.auth-route { width: 100%; max-width: 640px; margin: auto 0; overflow: visible; }
+.auth-route { width: calc(100% + 110px); max-width: none; flex-shrink: 0; margin: auto -55px; overflow: visible; }
 .auth-route-dots { fill: none; stroke: #e6c384; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 1 10; }
 .auth-route-draw { fill: none; stroke: #fff; stroke-width: 14; stroke-dasharray: 1 1; animation: draw 2.8s ease-in-out .2s backwards; }
 @keyframes draw { from { stroke-dashoffset: 1; } }
 .auth-stop { animation: appear .5s var(--ease) backwards; }
 .auth-stop circle { fill: #0a0d17; stroke: #e6c384; stroke-width: 2.5; }
-.auth-stop text { fill: #c6cde0; font-size: 13px; }
+.auth-stop text { fill: #c6cde0; font-size: 21px; }
 @keyframes appear { from { opacity: 0; } }
 .auth-form > * { animation: rise .55s var(--ease) backwards; }
 .auth-form > :nth-child(n+4) { animation-delay: .08s; }

@@ -9,13 +9,13 @@ import {
   type TelegramConfig,
   type TelegramCredential,
 } from './TelegramLogin';
-const authRoute = 'M40 170 C90 120 120 110 170 128 S250 190 300 150 S380 60 430 96 S520 190 560 140';
+const authRoute = 'M223.6 261.7 L285.2 332.4 L366.4 379.3 L699.1 535.2 L998.3 589';
 const authStops: [number, number, string][] = [
-  [40, 170, 'Москва'],
-  [170, 128, 'Казань'],
-  [300, 150, 'Екатеринбург'],
-  [430, 96, 'Иркутск'],
-  [560, 140, 'Владивосток'],
+  [223.6, 261.7, 'Москва'],
+  [285.2, 332.4, 'Казань'],
+  [366.4, 379.3, 'Екатеринбург'],
+  [699.1, 535.2, 'Иркутск'],
+  [998.3, 589, 'Владивосток'],
 ];
 export function Auth({ onLogin }: { onLogin: () => void }) {
   const [mode, setMode] = useState<'login' | 'register' | 'password'>('login');
@@ -60,9 +60,10 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
         <a href="#/" className="brand">
           Пунктир<span>·</span>
         </a>
-        <svg className="auth-route" viewBox="0 0 600 260" aria-hidden="true">
+        <svg className="auth-route" viewBox="0 0 1200 630" aria-hidden="true">
+          <image href="/russia-outline.svg" width="1200" height="630" />
           <defs>
-            <mask id="auth-route-reveal" maskUnits="userSpaceOnUse" x="0" y="0" width="600" height="260">
+            <mask id="auth-route-reveal" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="630">
               <path className="auth-route-draw" pathLength={1} d={authRoute} />
             </mask>
           </defs>

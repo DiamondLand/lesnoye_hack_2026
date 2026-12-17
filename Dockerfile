@@ -24,7 +24,7 @@ RUN pip install --no-cache-dir "poetry==${POETRY_VERSION}"
 COPY pyproject.toml poetry.lock README.md ./
 RUN poetry install --only main --no-root --no-ansi
 
-COPY middleware.py my_logger.py ./
+COPY middleware.py my_logger.py telegram_bot.py ./
 COPY src ./src
 COPY --from=frontend /frontend/dist ./frontend/dist
 COPY docker_entrypoint.py /usr/local/bin/docker-entrypoint.py
