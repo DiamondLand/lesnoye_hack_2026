@@ -100,7 +100,7 @@ class MailService:
           </tr>
           <tr>
             <td align="center" style="padding:20px 8px;font-size:13px;line-height:20px;
-                color:#57607a;">Пунктир — ваша история путешествий</td>
+                color:#57607a;">Вся страна — твоя история</td>
           </tr>
         </table>
       </td>
