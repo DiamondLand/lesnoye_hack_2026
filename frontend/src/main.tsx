@@ -81,16 +81,15 @@ function App() {
   const [telegramError, setTelegramError] = useState('');
   const [telegramBusy, setTelegramBusy] = useState(false);
   const settings = useApi<Settings>('/settings', authenticated);
-  const preference = authenticated ? settings.data?.map_theme ?? 'system' : 'system';
+  const preference = authenticated ? (settings.data?.map_theme ?? 'system') : 'system';
   useLayoutEffect(() => {
     const media = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => {
       const theme = preference === 'system' ? (media.matches ? 'dark' : 'light') : preference;
       document.documentElement.dataset.theme = theme;
-      document.querySelector('meta[name="theme-color"]')?.setAttribute(
-        'content',
-        theme === 'dark' ? '#0a0d17' : '#f3f5f9',
-      );
+      document
+        .querySelector('meta[name="theme-color"]')
+        ?.setAttribute('content', theme === 'dark' ? '#0a0d17' : '#f3f5f9');
     };
     apply();
     if (preference !== 'system') return;
@@ -313,7 +312,9 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
                 <Route path="/compare" element={<Comparison user={user.data} onAdd={onAdd} />} />
                 <Route
                   path="/profile"
-                  element={<Profile avatarVersion={avatarVersion} user={user.data} onLogout={onLogout} />}
+                  element={
+                    <Profile avatarVersion={avatarVersion} user={user.data} onLogout={onLogout} />
+                  }
                 />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>

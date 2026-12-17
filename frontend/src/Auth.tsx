@@ -63,7 +63,14 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
         <svg className="auth-route" viewBox="0 0 1200 630" aria-hidden="true">
           <image href="/russia-outline.svg" width="1200" height="630" />
           <defs>
-            <mask id="auth-route-reveal" maskUnits="userSpaceOnUse" x="0" y="0" width="1200" height="630">
+            <mask
+              id="auth-route-reveal"
+              maskUnits="userSpaceOnUse"
+              x="0"
+              y="0"
+              width="1200"
+              height="630"
+            >
               <path className="auth-route-draw" pathLength={1} d={authRoute} />
             </mask>
           </defs>
@@ -71,7 +78,9 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
           {authStops.map(([x, y, name], i) => (
             <g key={name} className="auth-stop" style={{ animationDelay: `${0.3 + i * 0.55}s` }}>
               <circle cx={x} cy={y} r="5" />
-              <text x={x} y={y - 14} textAnchor="middle">{name}</text>
+              <text x={x} y={y - 14} textAnchor="middle">
+                {name}
+              </text>
             </g>
           ))}
         </svg>
@@ -98,7 +107,10 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
             e.preventDefault();
             void run(async () => {
               if (mode !== 'login' && !sent) {
-                const response = await send<{ message: string }>('/auth/code', { email, purpose: mode });
+                const response = await send<{ message: string }>('/auth/code', {
+                  email,
+                  purpose: mode,
+                });
                 setDeliveryMessage(response.message);
                 setSent(true);
                 setSentAt(Date.now());
@@ -207,7 +219,9 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                     : 'Сохранить пароль'}
             <ArrowRight size={18} />
           </button>
-          <div className="auth-divider"><span>или</span></div>
+          <div className="auth-divider">
+            <span>или</span>
+          </div>
           <TelegramLoginButton
             config={telegramConfig.data}
             disabled={busy}
@@ -215,7 +229,8 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
           />
           {!miniAppData && !telegramConfig.data?.client_id && (
             <small className="telegram-config-hint">
-              Для браузерного входа администратору нужно указать Telegram Bot Token в настройках backend
+              Для браузерного входа администратору нужно указать Telegram Bot Token в настройках
+              backend
             </small>
           )}
           {sent && (
@@ -227,7 +242,10 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
                 void run(async () => {
                   if (Date.now() - sentAt < 60_000)
                     throw new Error('Повторная отправка доступна через минуту после предыдущей');
-                  const response = await send<{ message: string }>('/auth/code', { email, purpose: mode });
+                  const response = await send<{ message: string }>('/auth/code', {
+                    email,
+                    purpose: mode,
+                  });
                   setDeliveryMessage(response.message);
                   setSentAt(Date.now());
                 })

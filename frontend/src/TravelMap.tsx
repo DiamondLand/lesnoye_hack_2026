@@ -364,9 +364,10 @@ export function RussiaMap({
   const visibleMarkers = useMemo(() => {
     const points = new Map<string, MapMarker>();
     markers.forEach((place, index) => {
-      const key = route && !routeLine
-        ? `stop:${place.id ?? index}`
-        : place.place_id || `${place.latitude},${place.longitude}`;
+      const key =
+        route && !routeLine
+          ? `stop:${place.id ?? index}`
+          : place.place_id || `${place.latitude},${place.longitude}`;
       points.set(key, place);
     });
     return points;
@@ -416,11 +417,14 @@ export function RussiaMap({
   }, [generated, markers, route, routeLine, routeMask]);
   if (geo.isPending) return <Loading />;
   if (geo.error) return <Failure error={geo.error} retry={() => void geo.refetch()} />;
-  const routeStops = route && !routeLine ? markers.map((place, index) => ({
-    place,
-    index,
-    point: generated!.projection([place.longitude, place.latitude]),
-  })) : [];
+  const routeStops =
+    route && !routeLine
+      ? markers.map((place, index) => ({
+          place,
+          index,
+          point: generated!.projection([place.longitude, place.latitude]),
+        }))
+      : [];
   function changeZoom(next: number) {
     setZoom(Math.min(6, Math.max(1, next)));
     if (next <= 1) setPan({ x: 0, y: 0 });
@@ -485,13 +489,13 @@ export function RussiaMap({
             if (pointers.current.size === 2) {
               for (const id of pointers.current.keys()) e.currentTarget.setPointerCapture(id);
               startPinch();
-            }
-            else if (pointers.current.size === 1 && zoom > 1)
+            } else if (pointers.current.size === 1 && zoom > 1)
               drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
             return;
           }
           suppressTap.current = false;
-          if (zoom > 1) drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
+          if (zoom > 1)
+            drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
         }}
         onPointerMove={(e) => {
           if (e.pointerType === 'touch' && pointers.current.has(e.pointerId)) {
@@ -504,12 +508,17 @@ export function RussiaMap({
               const rect = e.currentTarget.getBoundingClientRect();
               const ratio = WIDTH / rect.width;
               const center: Point = [rect.left + rect.width / 2, rect.top + rect.height / 2];
-              const nextZoom = Math.min(6, Math.max(1, initial.zoom * distance / Math.max(1, initial.distance)));
+              const nextZoom = Math.min(
+                6,
+                Math.max(1, (initial.zoom * distance) / Math.max(1, initial.distance)),
+              );
               const scale = nextZoom / initial.zoom;
               const nextPan = clampPan(
-                initial.pan[0] * scale + (midpoint[0] - initial.midpoint[0]) * ratio +
+                initial.pan[0] * scale +
+                  (midpoint[0] - initial.midpoint[0]) * ratio +
                   (initial.midpoint[0] - center[0]) * ratio * (1 - scale),
-                initial.pan[1] * scale + (midpoint[1] - initial.midpoint[1]) * ratio +
+                initial.pan[1] * scale +
+                  (midpoint[1] - initial.midpoint[1]) * ratio +
                   (initial.midpoint[1] - center[1]) * ratio * (1 - scale),
                 nextZoom,
               );
@@ -538,7 +547,10 @@ export function RussiaMap({
               drag.current = zoom > 1 ? { x, y, px: pan.x, py: pan.y, moved: true } : null;
             }
           }
-          if (!pointers.current.size) setTimeout(() => { drag.current = null; }, 0);
+          if (!pointers.current.size)
+            setTimeout(() => {
+              drag.current = null;
+            }, 0);
         }}
         onPointerCancel={(e) => {
           pointers.current.delete(e.pointerId);
@@ -571,30 +583,30 @@ export function RussiaMap({
               const regionName = names.get(regionId) || regionId;
               return (
                 <path
-                key={f.id}
-                d={f.d}
-                fill={colors?.[regionId] || mapColors.empty}
-                className="map-region"
-                strokeWidth={0.9 / zoom}
-                tabIndex={onRegion ? 0 : undefined}
-                role={onRegion ? 'button' : undefined}
-                aria-label={regionName}
-                onMouseEnter={() => setHover(regionName)}
-                onMouseLeave={() => setHover('')}
-                onFocus={() => setHover(regionName)}
-                onBlur={() => setHover('')}
-                onClick={() => {
-                  if (!drag.current?.moved) onRegion?.(regionId);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    onRegion?.(regionId);
-                  }
-                }}
-              >
-                <title>{regionName}</title>
-              </path>
+                  key={f.id}
+                  d={f.d}
+                  fill={colors?.[regionId] || mapColors.empty}
+                  className="map-region"
+                  strokeWidth={0.9 / zoom}
+                  tabIndex={onRegion ? 0 : undefined}
+                  role={onRegion ? 'button' : undefined}
+                  aria-label={regionName}
+                  onMouseEnter={() => setHover(regionName)}
+                  onMouseLeave={() => setHover('')}
+                  onFocus={() => setHover(regionName)}
+                  onBlur={() => setHover('')}
+                  onClick={() => {
+                    if (!drag.current?.moved) onRegion?.(regionId);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onRegion?.(regionId);
+                    }
+                  }}
+                >
+                  <title>{regionName}</title>
+                </path>
               );
             })}
             {routePath && (
@@ -632,19 +644,35 @@ export function RussiaMap({
               const ux = dx / length;
               const uy = dy / length;
               const offset = Math.min(14 / zoom, length / 4);
-              const arrowX = from[0] + dx * .65;
-              const arrowY = from[1] + dy * .65;
+              const arrowX = from[0] + dx * 0.65;
+              const arrowY = from[1] + dy * 0.65;
               const arrowSize = 6 / zoom;
-              return <g key={`${routeStops[index].place.id ?? index}-${stop.place.id ?? stop.index}`} pointerEvents="none">
-                <line x1={from[0] + ux * offset} y1={from[1] + uy * offset}
-                  x2={to[0] - ux * offset} y2={to[1] - uy * offset}
-                  stroke="#e6c384" strokeWidth={2 / zoom} strokeDasharray={`${5 / zoom} ${4 / zoom}`}
-                  strokeLinecap="round" opacity=".9" />
-                <path d={`M ${arrowX + ux * arrowSize} ${arrowY + uy * arrowSize}
-                  L ${arrowX - ux * arrowSize - uy * arrowSize * .7} ${arrowY - uy * arrowSize + ux * arrowSize * .7}
-                  L ${arrowX - ux * arrowSize + uy * arrowSize * .7} ${arrowY - uy * arrowSize - ux * arrowSize * .7} Z`}
-                  fill="#e6c384" stroke="#0a0d17" strokeWidth={1 / zoom} />
-              </g>;
+              return (
+                <g
+                  key={`${routeStops[index].place.id ?? index}-${stop.place.id ?? stop.index}`}
+                  pointerEvents="none"
+                >
+                  <line
+                    x1={from[0] + ux * offset}
+                    y1={from[1] + uy * offset}
+                    x2={to[0] - ux * offset}
+                    y2={to[1] - uy * offset}
+                    stroke="#e6c384"
+                    strokeWidth={2 / zoom}
+                    strokeDasharray={`${5 / zoom} ${4 / zoom}`}
+                    strokeLinecap="round"
+                    opacity=".9"
+                  />
+                  <path
+                    d={`M ${arrowX + ux * arrowSize} ${arrowY + uy * arrowSize}
+                  L ${arrowX - ux * arrowSize - uy * arrowSize * 0.7} ${arrowY - uy * arrowSize + ux * arrowSize * 0.7}
+                  L ${arrowX - ux * arrowSize + uy * arrowSize * 0.7} ${arrowY - uy * arrowSize - ux * arrowSize * 0.7} Z`}
+                    fill="#e6c384"
+                    stroke="#0a0d17"
+                    strokeWidth={1 / zoom}
+                  />
+                </g>
+              );
             })}
             {[...visibleMarkers].map(([key, p], index) => {
               const xy = generated!.projection([p.longitude, p.latitude]);
@@ -668,11 +696,28 @@ export function RussiaMap({
                   }}
                 >
                   <circle r={(route && !routeLine ? 17 : 9) / zoom} fill="transparent" />
-                  {route && !routeLine ? <>
-                    <circle r={12 / zoom} fill="#e6c384" stroke="#0a0d17" strokeWidth={2 / zoom} />
-                    <text textAnchor="middle" dominantBaseline="central" fill="#0a0d17"
-                      fontSize={11 / zoom} fontWeight="800" pointerEvents="none">{index + 1}</text>
-                  </> : <circle r={4 / zoom} fill="#f4f6ff" stroke="#2745c4" strokeWidth={1.5 / zoom} />}
+                  {route && !routeLine ? (
+                    <>
+                      <circle
+                        r={12 / zoom}
+                        fill="#e6c384"
+                        stroke="#0a0d17"
+                        strokeWidth={2 / zoom}
+                      />
+                      <text
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fill="#0a0d17"
+                        fontSize={11 / zoom}
+                        fontWeight="800"
+                        pointerEvents="none"
+                      >
+                        {index + 1}
+                      </text>
+                    </>
+                  ) : (
+                    <circle r={4 / zoom} fill="#f4f6ff" stroke="#2745c4" strokeWidth={1.5 / zoom} />
+                  )}
                   <title>{p.name}</title>
                 </g>
               );
@@ -716,8 +761,14 @@ export function RussiaMap({
     </div>
   );
 }
-export function TravelMap({ onAdd, route, routeLine = true }: {
-  onAdd: (p: Place) => void; route?: Visit[]; routeLine?: boolean;
+export function TravelMap({
+  onAdd,
+  route,
+  routeLine = true,
+}: {
+  onAdd: (p: Place) => void;
+  route?: Visit[];
+  routeLine?: boolean;
 }) {
   const [until, setUntil] = useState('');
   const [mode, setMode] = useState('regions');
@@ -765,9 +816,7 @@ export function TravelMap({ onAdd, route, routeLine = true }: {
   if (data.isPending) return <Loading />;
   if (data.error) return <Failure error={data.error} retry={() => void data.refetch()} />;
   const markers = route || data.data.timeline;
-  const region = data.data.regions.find(
-    (r) => normalizeRegionCode(r.region_code) === selected,
-  );
+  const region = data.data.regions.find((r) => normalizeRegionCode(r.region_code) === selected);
   const visitedCities = new Set(
     markers.map((p) => p.city_id || (p.kind === 'city' ? p.place_id : null)).filter(Boolean),
   );
@@ -831,7 +880,9 @@ export function TravelMap({ onAdd, route, routeLine = true }: {
         <div className="map-legend">
           {routePlanning ? (
             <>
-              <span className="route-map-hint">Номера показывают порядок остановок, стрелки ведут к следующей точке</span>
+              <span className="route-map-hint">
+                Номера показывают порядок остановок, стрелки ведут к следующей точке
+              </span>
               <span>
                 <i style={{ background: mapColors.empty }} />
                 Вне маршрута

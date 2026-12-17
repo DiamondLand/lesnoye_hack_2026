@@ -45,14 +45,12 @@ for (const row of rows) {
   const hash = createHash('md5').update(file).digest('hex');
   manifest[`city:${id}`] = {
     image: `https://upload.wikimedia.org/wikipedia/commons/${hash[0]}/${hash.slice(0, 2)}/${encodeURIComponent(file)}`,
-    source: `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(file)}`,
-    entity: candidates[0].item.value.replace('http:', 'https:'),
   };
 }
 await mkdir(new URL('frontend/src/data/', root), { recursive: true });
 await writeFile(
   new URL('frontend/src/data/city-heraldry.json', root),
-  JSON.stringify(manifest, null, 2) + '\n',
+  JSON.stringify(manifest) + '\n',
 );
 await writeFile(
   new URL('frontend/src/data/city-heraldry-missing.json', root),

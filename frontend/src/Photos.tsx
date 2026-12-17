@@ -106,8 +106,7 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
             </p>
             {!selected.visit_id && (
               <p className="muted">
-                Проверьте локацию и дату перед сохранением — исходные GPS-данные могут
-                отсутствовать
+                Проверьте локацию и дату перед сохранением — исходные GPS-данные могут отсутствовать
               </p>
             )}
             {action.error && <Failure error={action.error} />}

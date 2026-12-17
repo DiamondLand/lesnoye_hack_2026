@@ -9,7 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 from uvicorn import run
 
-from middleware import ProxyPrefixMiddleware, TimeMiddleware
+from middleware import ProxyPrefixMiddleware, StaticCacheMiddleware, TimeMiddleware
 from my_logger import logger
 from src.api.v1 import analytics, auth, photo, profile, travel
 from src.api.v1 import map as travel_map
@@ -57,6 +57,7 @@ app.add_middleware(
     allow_methods=config.CORS_ALLOW_METHODS,
     allow_headers=config.CORS_ALLOW_HEADERS,
 )
+app.add_middleware(StaticCacheMiddleware)
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(TimeMiddleware)
 app.add_middleware(ProxyPrefixMiddleware)

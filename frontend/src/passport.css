@@ -1,5 +1,11 @@
-.passport-partners img { object-fit: contain; display: block; }
-.passport-partners .partner-rshb { width: 190px; height: 50px; }
+.passport-partners img {
+  object-fit: contain;
+  display: block;
+}
+.passport-partners .partner-rshb {
+  width: 190px;
+  height: 50px;
+}
 .passport-support-label {
   display: block;
   max-width: 82px;
@@ -15,15 +21,43 @@
   border-radius: 0;
   gap: 16px;
 }
-.passport-cover .passport-cover-owner { margin-top: 24px; }
-.passport-owner-count { display: flex; flex-direction: column; gap: 6px; margin-top: 30px; }
-.passport-owner-count strong { font: 64px/1 Prata, Georgia, serif; }
-.passport-book-single { overflow: hidden; }
-.passport-book-single .passport-turning-sheet { transform-style: flat; }
-.passport-book-single .passport-turning-sheet.turn-next { animation: passport-slide-next 380ms cubic-bezier(.22,.61,.36,1) both; }
-.passport-book-single .passport-turning-sheet.turn-previous { animation: passport-slide-previous 380ms cubic-bezier(.22,.61,.36,1) both; }
-@keyframes passport-slide-next { to { transform: translateX(-104%) rotateY(-16deg); } }
-@keyframes passport-slide-previous { to { transform: translateX(104%) rotateY(16deg); } }
+.passport-cover .passport-cover-owner {
+  margin-top: 24px;
+}
+.passport-owner-count {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 30px;
+}
+.passport-owner-count strong {
+  font:
+    64px/1 Prata,
+    Georgia,
+    serif;
+}
+.passport-book-single {
+  overflow: hidden;
+}
+.passport-book-single .passport-turning-sheet {
+  transform-style: flat;
+}
+.passport-book-single .passport-turning-sheet.turn-next {
+  animation: passport-slide-next 380ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+.passport-book-single .passport-turning-sheet.turn-previous {
+  animation: passport-slide-previous 380ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+@keyframes passport-slide-next {
+  to {
+    transform: translateX(-104%) rotateY(-16deg);
+  }
+}
+@keyframes passport-slide-previous {
+  to {
+    transform: translateX(104%) rotateY(16deg);
+  }
+}
 .passport-experience {
   --passport-paper: #eee6d4;
   --passport-ink: #31483e;
@@ -38,7 +72,8 @@
 }
 .passport-intro h2 {
   font:
-    32px/1.2 Prata, Georgia,
+    32px/1.2 Prata,
+    Georgia,
     serif;
   margin: 0 0 10px;
 }
@@ -49,7 +84,7 @@
 }
 .passport-desk {
   --leaf-height: 522px;
-  --fold: 820ms cubic-bezier(.45,.06,.19,1);
+  --fold: 820ms cubic-bezier(0.45, 0.06, 0.19, 1);
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
@@ -60,7 +95,8 @@
   background: radial-gradient(ellipse at 50% 40%, #1d2850 0%, #111730 65%, #0b0f1f 100%);
   box-shadow: inset 0 0 90px #0003;
 }
-.passport-hinge, .passport-content {
+.passport-hinge,
+.passport-content {
   grid-area: 2 / 1;
   width: min(100%, 840px);
   min-width: 0;
@@ -84,10 +120,13 @@
   clip-path: inset(-25% -25% -25% 50%);
   transition: clip-path 340ms ease-in;
 }
-.passport-tools, .passport-pagination, .passport-reader-hint {
+.passport-tools,
+.passport-pagination,
+.passport-reader-hint {
   transition: opacity 240ms 350ms;
 }
-.passport-desk[data-open='false'] :is(.passport-tools,.passport-pagination,.passport-reader-hint) {
+.passport-desk[data-open='false']
+  :is(.passport-tools, .passport-pagination, .passport-reader-hint) {
   opacity: 0;
   transition-delay: 0s;
 }
@@ -134,7 +173,9 @@
   transition: transform var(--fold);
   pointer-events: none;
 }
-.passport-desk[data-open='true'] .passport-cover::after { transform: translateX(160%); }
+.passport-desk[data-open='true'] .passport-cover::after {
+  transform: translateX(160%);
+}
 .passport-cover::before {
   content: '';
   position: absolute;
@@ -144,14 +185,14 @@
   pointer-events: none;
 }
 @media (hover: hover) {
-.passport-desk[data-open='false'] .passport-cover:hover {
-  transform: rotateY(-5deg);
-  box-shadow:
-    inset 5px 0 7px #0008,
-    6px 6px 0 #b6ae97,
-    8px 8px 0 #101848,
-    20px 30px 45px #0007;
-}
+  .passport-desk[data-open='false'] .passport-cover:hover {
+    transform: rotateY(-5deg);
+    box-shadow:
+      inset 5px 0 7px #0008,
+      6px 6px 0 #b6ae97,
+      8px 8px 0 #101848,
+      20px 30px 45px #0007;
+  }
 }
 .passport-cover-brand {
   font-size: 32px;
@@ -161,7 +202,8 @@
 .passport-cover-title {
   margin-top: 24px;
   font:
-    clamp(18px, 10.5cqi, 30px)/1.18 Prata, Georgia,
+    clamp(18px, 10.5cqi, 30px)/1.18 Prata,
+    Georgia,
     serif;
   text-align: center;
 }
@@ -200,8 +242,14 @@
     gap: 8px;
     padding: 8px 0;
   }
-  .passport-support-label { max-width: none; text-align: center; }
-  .passport-partners .partner-rshb { width: min(74cqi, 170px); height: auto; }
+  .passport-support-label {
+    max-width: none;
+    text-align: center;
+  }
+  .passport-partners .partner-rshb {
+    width: min(74cqi, 170px);
+    height: auto;
+  }
 }
 .partner-wordmark {
   display: inline-flex;
@@ -218,11 +266,23 @@
   height: 21px;
   border: 1px solid currentColor;
   border-radius: 50%;
-  font: normal 13px Prata, Georgia, serif;
+  font:
+    normal 13px Prata,
+    Georgia,
+    serif;
 }
-.partner-wordmark b { font-weight: 700; }
-.partner-rshb i { border-radius: 4px; color: #b7d36d; border-color: #b7d36d; }
-.partner-rshb b { font-size: 10px; letter-spacing: 0.6px; }
+.partner-wordmark b {
+  font-weight: 700;
+}
+.partner-rshb i {
+  border-radius: 4px;
+  color: #b7d36d;
+  border-color: #b7d36d;
+}
+.partner-rshb b {
+  font-size: 10px;
+  letter-spacing: 0.6px;
+}
 .passport-cover-action {
   display: flex;
   align-items: center;
@@ -388,7 +448,8 @@
 }
 .passport-owner-page h3 {
   font:
-    28px/1.15 Prata, Georgia,
+    28px/1.15 Prata,
+    Georgia,
     serif;
   margin: 14px 0 12px;
   overflow-wrap: anywhere;
@@ -401,7 +462,8 @@
 }
 .passport-owner-page p {
   font:
-    italic 15px/1.6 Prata, Georgia,
+    italic 15px/1.6 Prata,
+    Georgia,
     serif;
   color: #60725f;
   margin: 18px 0;
@@ -483,7 +545,8 @@
 }
 .passport-monogram {
   font:
-    40px/0.95 Prata, Georgia,
+    40px/0.95 Prata,
+    Georgia,
     serif;
 }
 .passport-stamp h3 {
@@ -519,7 +582,8 @@
 }
 .passport-blank-page h3 {
   font:
-    23px/1.2 Prata, Georgia,
+    23px/1.2 Prata,
+    Georgia,
     serif;
   color: #40583f;
   margin: 18px 0 12px;
@@ -555,12 +619,12 @@
 .passport-turning-sheet.turn-next {
   right: 6px;
   transform-origin: left center;
-  animation: passport-turn-next 700ms cubic-bezier(.4,.05,.22,1) both;
+  animation: passport-turn-next 700ms cubic-bezier(0.4, 0.05, 0.22, 1) both;
 }
 .passport-turning-sheet.turn-previous {
   left: 6px;
   transform-origin: right center;
-  animation: passport-turn-previous 700ms cubic-bezier(.4,.05,.22,1) both;
+  animation: passport-turn-previous 700ms cubic-bezier(0.4, 0.05, 0.22, 1) both;
 }
 .passport-sheet-front,
 .passport-sheet-back {
@@ -782,7 +846,8 @@
 }
 .passport-celebration-caption {
   font:
-    24px/1.3 Prata, Georgia,
+    24px/1.3 Prata,
+    Georgia,
     serif;
   margin: 22px 0 10px;
   overflow-wrap: anywhere;
@@ -917,22 +982,40 @@
   }
   .passport-desk {
     --leaf-height: clamp(440px, 62svh, 510px);
-    --fold: 520ms cubic-bezier(.36,.06,.18,1);
+    --fold: 520ms cubic-bezier(0.36, 0.06, 0.18, 1);
     min-height: 0;
     padding: 14px 14px 16px;
     margin-inline: -8px;
   }
-  .passport-hinge, .passport-content, .passport-tools { max-width: 420px; }
-  .passport-desk[data-open='false'] :is(.passport-hinge,.passport-content) { transform: none; }
-  .passport-desk[data-open] .passport-book { clip-path: none; transition: none; }
-  .passport-desk[data-open='true'] .passport-cover { transform: rotateY(-112deg); }
+  .passport-hinge,
+  .passport-content,
+  .passport-tools {
+    max-width: 420px;
+  }
+  .passport-desk[data-open='false'] :is(.passport-hinge, .passport-content) {
+    transform: none;
+  }
+  .passport-desk[data-open] .passport-book {
+    clip-path: none;
+    transition: none;
+  }
+  .passport-desk[data-open='true'] .passport-cover {
+    transform: rotateY(-112deg);
+  }
   .passport-cover {
     width: 100%;
     padding: 28px 20px;
   }
-  .passport-pagination { margin-top: 24px; }
-  .passport-pagination .icon-button { width: 46px; height: 46px; }
-  .passport-reader-hint { font-size: 12px; }
+  .passport-pagination {
+    margin-top: 24px;
+  }
+  .passport-pagination .icon-button {
+    width: 46px;
+    height: 46px;
+  }
+  .passport-reader-hint {
+    font-size: 12px;
+  }
   .passport-tools {
     flex-wrap: wrap;
     gap: 4px;
@@ -980,8 +1063,13 @@
     overflow: hidden;
   }
   .passport-book-single .passport-stamp-emblem,
-  .passport-book-single .passport-stamp-emblem img { height: 38px; }
-  .passport-book-single .passport-stamp time { font-size: 10px; padding-inline: 3px; }
+  .passport-book-single .passport-stamp-emblem img {
+    height: 38px;
+  }
+  .passport-book-single .passport-stamp time {
+    font-size: 10px;
+    padding-inline: 3px;
+  }
   .passport-footnote {
     line-height: 1.7;
   }
@@ -998,7 +1086,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .passport-desk *, .passport-desk .passport-cover::after {
+  .passport-desk *,
+  .passport-desk .passport-cover::after {
     transition: none !important;
   }
   .passport-book,

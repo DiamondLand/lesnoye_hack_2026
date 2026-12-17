@@ -7,8 +7,6 @@ import './passport.css';
 
 interface Heraldry {
   image: string;
-  source: string;
-  entity: string;
 }
 export const heraldry: Record<string, Heraldry> = heraldryData;
 export function stampKey(stamp: Stamp) {
@@ -38,6 +36,8 @@ export function PassportStamp({ stamp, large = false }: { stamp: Stamp; large?: 
               key={arms.image}
               src={arms.image}
               alt={`Герб города ${place.name}`}
+              loading={large ? 'eager' : 'lazy'}
+              decoding="async"
               referrerPolicy="no-referrer"
               onError={() => setFailed(true)}
             />

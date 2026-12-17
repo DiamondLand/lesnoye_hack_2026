@@ -7,7 +7,7 @@ x-punktir-environment: &punktir-environment
   APP_PORT: 8000
   APP_RELOAD: "false"
   APP_WORKERS: "1"
-  APP_DOCS_ENABLED: "false"
+  APP_DOCS_ENABLED: "true"
   UVICORN_LOG_LEVEL: info
   PROXY_PREFIX: /
   CORS_ALLOW_ORIGINS: "http://localhost:8000,http://127.0.0.1:8000"

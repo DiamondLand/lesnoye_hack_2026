@@ -261,8 +261,15 @@ export function VisitEditor({
             <div className="form-row">
               <label>
                 Впечатление
-                <Select label="Впечатление" value={String(rating)} onChange={(value) => setRating(Number(value))}
-                  options={[{ value: '0', label: 'Без оценки' }, ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n} из 5` }))]} />
+                <Select
+                  label="Впечатление"
+                  value={String(rating)}
+                  onChange={(value) => setRating(Number(value))}
+                  options={[
+                    { value: '0', label: 'Без оценки' },
+                    ...[5, 4, 3, 2, 1].map((n) => ({ value: String(n), label: `${n} из 5` })),
+                  ]}
+                />
               </label>
               <label>
                 Эмоции через запятую
@@ -286,8 +293,12 @@ export function VisitEditor({
                 {photos.map((id) => (
                   <div key={id} className={id === photos[0] ? 'is-cover' : ''}>
                     <ProtectedImage path={`/photos/${id}`} alt="Фото воспоминания" />
-                    <button type="button" className="photo-cover-choice" disabled={busy || upload.busy}
-                      onClick={() => setPhotos([id, ...photos.filter((photo) => photo !== id)])}>
+                    <button
+                      type="button"
+                      className="photo-cover-choice"
+                      disabled={busy || upload.busy}
+                      onClick={() => setPhotos([id, ...photos.filter((photo) => photo !== id)])}
+                    >
                       {id === photos[0] ? 'Обложка' : 'На обложку'}
                     </button>
                     <button

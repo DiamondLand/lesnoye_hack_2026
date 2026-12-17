@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
 
 export type TelegramCredential =
-  | { init_data: string }
-  | { code: string; redirect_uri: string; code_verifier: string };
+  { init_data: string } | { code: string; redirect_uri: string; code_verifier: string };
 
 export interface TelegramConfig {
   enabled: boolean;
@@ -44,7 +43,9 @@ function randomState() {
 async function codeChallenge(verifier: string) {
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   return btoa(String.fromCharCode(...new Uint8Array(hash)))
-    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 }
 
 /** Browser OAuth and Telegram Mini App login share one button but use separate proofs. */
@@ -60,7 +61,11 @@ export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
       sessionStorage.removeItem(PENDING_KEY);
       setBusy(false);
       if (!pending) return;
-      const expected = JSON.parse(pending) as { state: string; redirectUri: string; verifier: string };
+      const expected = JSON.parse(pending) as {
+        state: string;
+        redirectUri: string;
+        verifier: string;
+      };
       if (event.data.state !== expected.state || !event.data.code) return;
       onCredential({
         code: event.data.code,
@@ -79,11 +84,7 @@ export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
     }
     const clientId = Number(config?.client_id);
     if (!Number.isSafeInteger(clientId) || clientId <= 0) return;
-    const popup = window.open(
-      '',
-      'telegram-oauth',
-      'popup,width=520,height=720',
-    );
+    const popup = window.open('', 'telegram-oauth', 'popup,width=520,height=720');
     if (!popup) return;
     setBusy(true);
     void (async () => {

@@ -50,11 +50,13 @@ export function PlaceSearch({
     >
       <label htmlFor={id}>{label}</label>
       <div className="place-search-scope" aria-label="Тип локации">
-        {([
-          ['all', 'Все'],
-          ['city', 'Города'],
-          ['landmark', 'Локации'],
-        ] as const).map(([value, name]) => (
+        {(
+          [
+            ['all', 'Все'],
+            ['city', 'Города'],
+            ['landmark', 'Локации'],
+          ] as const
+        ).map(([value, name]) => (
           <button
             type="button"
             key={value}

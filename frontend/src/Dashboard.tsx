@@ -28,7 +28,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
             <span>% России</span>
           </p>
           <div className="hero-level">
-            <img src="/assets/premium-crest-v2.webp" alt="" />
+            <img src="/assets/premium-crest-v2.webp" alt="" width={512} height={512} />
             <div>
               <strong>{s.level}</strong>
               <Progress value={s.regions} total={s.next_level_regions || s.total_regions} />
@@ -42,15 +42,28 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
         </div>
         <dl className="hero-metrics">
           <div>
-            <dt><MapPin size={18} />регионов</dt>
-            <dd><CountUp value={s.regions} /></dd>
+            <dt>
+              <MapPin size={18} />
+              регионов
+            </dt>
+            <dd>
+              <CountUp value={s.regions} />
+            </dd>
           </div>
           <div>
-            <dt><Building2 size={18} />городов</dt>
-            <dd><CountUp value={s.cities} /></dd>
+            <dt>
+              <Building2 size={18} />
+              городов
+            </dt>
+            <dd>
+              <CountUp value={s.cities} />
+            </dd>
           </div>
           <div>
-            <dt><Camera size={18} />фотографий</dt>
+            <dt>
+              <Camera size={18} />
+              фотографий
+            </dt>
             <dd>{photos.data ? <CountUp value={photos.data.length} /> : '—'}</dd>
           </div>
         </dl>
@@ -75,7 +88,14 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
                 .slice(0, 4)
                 .map((a) => (
                   <Link to="/progress" className={a.unlocked ? '' : 'locked'} key={a.key}>
-                    <img src={`/assets/${badge[a.key]}.webp`} alt="" />
+                    <img
+                      src={`/assets/${badge[a.key]}.webp`}
+                      alt=""
+                      width={512}
+                      height={512}
+                      loading="lazy"
+                      decoding="async"
+                    />
                     <strong>{a.name}</strong>
                     <small>{a.unlocked ? 'Получено' : `${a.current} / ${a.target}`}</small>
                   </Link>
@@ -84,10 +104,10 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
           )}
           <div className="next-adventure">
             <span>Куда дальше?</span>
-            <p>
-            </p>
+            <p></p>
             <button className="button primary" onClick={() => onAdd()}>
-              <Plus size={17} />Уже были здесь?
+              <Plus size={17} />
+              Уже были здесь?
             </button>
           </div>
         </aside>

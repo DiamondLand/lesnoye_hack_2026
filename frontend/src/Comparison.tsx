@@ -126,7 +126,10 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
                 placeholder="Например, 42"
               />
             </label>
-            <button className="button primary" disabled={result.isLoading && Number(input) === friendId}>
+            <button
+              className="button primary"
+              disabled={result.isLoading && Number(input) === friendId}
+            >
               Сравнить карты
             </button>
           </form>
@@ -225,8 +228,16 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
           </section>
           <div className="section-heading">
             <h2>Города двух историй</h2>
-            <Select label="Какие города показать" value={filter} onChange={(value) => setFilter(value as typeof filter)}
-              options={[{ value: 'common_cities', label: `Общие города (${data.common_cities.length})` }, { value: 'only_me', label: `Только у меня (${data.only_me.length})` }, { value: 'only_friend', label: `Только у друга (${data.only_friend.length})` }]} />
+            <Select
+              label="Какие города показать"
+              value={filter}
+              onChange={(value) => setFilter(value as typeof filter)}
+              options={[
+                { value: 'common_cities', label: `Общие города (${data.common_cities.length})` },
+                { value: 'only_me', label: `Только у меня (${data.only_me.length})` },
+                { value: 'only_friend', label: `Только у друга (${data.only_friend.length})` },
+              ]}
+            />
           </div>
           <div className="compare-cities">
             {data[filter].map((p) => (

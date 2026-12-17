@@ -19,37 +19,79 @@ import { Empty, Failure, Loading, Modal, ProtectedImage, useAction, useNotice } 
 import { TravelMap } from './TravelMap';
 import { Select } from './Select';
 export type AddVisit = (seed?: VisitSeed) => void;
-function NearbyStops({ from, to, position, tripId, cities, regions, existing, onAdd }: {
-  from: Visit; to: Visit; position: number; tripId: number;
-  cities: Place[]; regions: Map<string, string>; existing: Set<string>; onAdd: AddVisit;
+function NearbyStops({
+  from,
+  to,
+  position,
+  tripId,
+  cities,
+  regions,
+  existing,
+  onAdd,
+}: {
+  from: Visit;
+  to: Visit;
+  position: number;
+  tripId: number;
+  cities: Place[];
+  regions: Map<string, string>;
+  existing: Set<string>;
+  onAdd: AddVisit;
 }) {
-  const lat = (from.latitude + to.latitude) / 2 * Math.PI / 180;
+  const lat = (((from.latitude + to.latitude) / 2) * Math.PI) / 180;
   const scaleX = 111 * Math.cos(lat);
   const dx = (to.longitude - from.longitude) * scaleX;
   const dy = (to.latitude - from.latitude) * 111;
   const distance = Math.hypot(dx, dy);
-  const width = Math.min(90, Math.max(25, distance * .12));
-  const nearby = distance < 20 ? [] : cities.flatMap((city) => {
-    if (!city.place_id || existing.has(city.place_id)) return [];
-    const x = (city.longitude - from.longitude) * scaleX;
-    const y = (city.latitude - from.latitude) * 111;
-    const progress = (x * dx + y * dy) / (distance * distance);
-    const deviation = Math.abs(x * dy - y * dx) / distance;
-    return progress > .08 && progress < .92 && deviation < width
-      ? [{ city, progress, deviation }] : [];
-  }).sort((a, b) => a.deviation - b.deviation).slice(0, 8)
-    .sort((a, b) => a.progress - b.progress);
-  if (!nearby.length) return <div className="route-suggestions muted">На участке {from.name} — {to.name} пока нет предложений для остановки</div>;
-  return <details className="route-suggestions">
-    <summary>Куда заехать между {from.name} и {to.name} <span>{nearby.length} городов</span></summary>
-    <p>Это города рядом с маршрутом — возможность проезда нужно проверить отдельно</p>
-    <div className="route-suggestion-list">{nearby.map(({ city }) => <div key={city.place_id}>
-      <span><strong>{city.name}</strong><small>{regions.get(city.region_code) || city.region_code}</small></span>
-      <button type="button" className="text-button" onClick={() => onAdd({ place: city, tripId, position })}>
-        <Plus size={15} /> Заехать
-      </button>
-    </div>)}</div>
-  </details>;
+  const width = Math.min(90, Math.max(25, distance * 0.12));
+  const nearby =
+    distance < 20
+      ? []
+      : cities
+          .flatMap((city) => {
+            if (!city.place_id || existing.has(city.place_id)) return [];
+            const x = (city.longitude - from.longitude) * scaleX;
+            const y = (city.latitude - from.latitude) * 111;
+            const progress = (x * dx + y * dy) / (distance * distance);
+            const deviation = Math.abs(x * dy - y * dx) / distance;
+            return progress > 0.08 && progress < 0.92 && deviation < width
+              ? [{ city, progress, deviation }]
+              : [];
+          })
+          .sort((a, b) => a.deviation - b.deviation)
+          .slice(0, 8)
+          .sort((a, b) => a.progress - b.progress);
+  if (!nearby.length)
+    return (
+      <div className="route-suggestions muted">
+        На участке {from.name} — {to.name} пока нет предложений для остановки
+      </div>
+    );
+  return (
+    <details className="route-suggestions">
+      <summary>
+        Куда заехать между {from.name} и {to.name} <span>{nearby.length} городов</span>
+      </summary>
+      <p>Это города рядом с маршрутом — возможность проезда нужно проверить отдельно</p>
+      <div className="route-suggestion-list">
+        {nearby.map(({ city }) => (
+          <div key={city.place_id}>
+            <span>
+              <strong>{city.name}</strong>
+              <small>{regions.get(city.region_code) || city.region_code}</small>
+            </span>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => onAdd({ place: city, tripId, position })}
+            >
+              <Plus size={15} /> Заехать
+            </button>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
 }
 export function VisitCard({
   visit,
@@ -162,7 +204,9 @@ export function VisitDetails({
         <p className="visit-detail-meta">
           {date(visit.visited_on)} · {visit.region_code}
         </p>
-        <p className="memory visit-detail-memory">{visit.memory || 'Воспоминание пока без заметки'}</p>
+        <p className="memory visit-detail-memory">
+          {visit.memory || 'Воспоминание пока без заметки'}
+        </p>
         <div className="chips">
           {visit.emotions.map((e) => (
             <span key={e}>{e}</span>
@@ -253,7 +297,13 @@ export function Diary({ onAdd }: { onAdd: AddVisit }) {
             setYear(value);
             setPage(1);
           }}
-          options={[{ value: '', label: 'Все годы' }, ...[...new Set(visits.data.map((v) => v.visited_on.slice(0, 4)))].sort().reverse().map((y) => ({ value: y, label: y }))]}
+          options={[
+            { value: '', label: 'Все годы' },
+            ...[...new Set(visits.data.map((v) => v.visited_on.slice(0, 4)))]
+              .sort()
+              .reverse()
+              .map((y) => ({ value: y, label: y })),
+          ]}
         />
         <Select
           label="Регион"
@@ -262,7 +312,12 @@ export function Diary({ onAdd }: { onAdd: AddVisit }) {
             setRegion(value);
             setPage(1);
           }}
-          options={[{ value: '', label: 'Все регионы' }, ...[...new Set(visits.data.map((v) => v.region_code))].sort().map((r) => ({ value: r, label: r }))]}
+          options={[
+            { value: '', label: 'Все регионы' },
+            ...[...new Set(visits.data.map((v) => v.region_code))]
+              .sort()
+              .map((r) => ({ value: r, label: r })),
+          ]}
         />
       </div>
       {filtered.length ? (
@@ -481,7 +536,9 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
   if (trip.error) return <Failure error={trip.error} retry={() => void trip.refetch()} />;
   const t = trip.data;
   const regionNames = new Map(regions.data?.map((region) => [region.region_code, region.name]));
-  const existingPlaces = new Set(visits.map((visit) => visit.place_id).filter((place): place is string => !!place));
+  const existingPlaces = new Set(
+    visits.map((visit) => visit.place_id).filter((place): place is string => !!place),
+  );
   const moveVisit = (from: number, to: number) => {
     if (from === to || to < 0 || to >= visits.length) return;
     const next = [...visits];
@@ -516,8 +573,11 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
           </button>
         </div>
       </div>
-      <TravelMap route={visits} routeLine={false}
-        onAdd={(place) => onAdd({ place, tripId: t.id })} />
+      <TravelMap
+        route={visits}
+        routeLine={false}
+        onAdd={(place) => onAdd({ place, tripId: t.id })}
+      />
       <div className="route-add-row">
         <button className="button primary" onClick={() => onAdd({ tripId: t.id })}>
           <Plus size={16} />
@@ -536,116 +596,130 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
         <div className="route-list">
           {visits.map((v, i) => (
             <Fragment key={v.id}>
-            {i > 0 && <div className="route-arrow" aria-hidden="true"><ArrowDown size={22} /></div>}
-            {i > 0 && cities.data && <NearbyStops from={visits[i - 1]} to={v} position={i}
-              tripId={t.id} cities={cities.data} regions={regionNames} existing={existingPlaces} onAdd={onAdd} />}
-            <article
-              className={`route-item panel ${dragId === v.id ? 'dragging' : ''} ${overId === v.id && dragId !== v.id ? 'drag-over' : ''}`}
-              key={v.id}
-              draggable={!routeAction.busy}
-              onDragStart={(e) => {
-                setDragId(v.id);
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/plain', String(v.id));
-              }}
-              onDragEnd={() => {
-                setDragId(null);
-                setOverId(null);
-              }}
-              onDragOver={(e) => {
-                if (dragId === null) return;
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                if (overId !== v.id) setOverId(v.id);
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                const source = dragId ?? Number(e.dataTransfer.getData('text/plain'));
-                setDragId(null);
-                setOverId(null);
-                moveVisit(
-                  visits.findIndex((item) => item.id === source),
-                  i,
-                );
-              }}
-            >
-              <span className="route-drag" title="Перетащите, чтобы изменить порядок">
-                <GripVertical size={18} />
-              </span>
-              <span className="route-number">{i + 1}</span>
-              {v.photo_ids.length ? (
-                <ProtectedImage
-                  className="route-thumb"
-                  path={`/photos/${v.photo_ids[0]}`}
-                  alt={v.name}
-                />
-              ) : (
-                <div className="route-thumb no-photo">
-                  <MapPin size={22} />
+              {i > 0 && (
+                <div className="route-arrow" aria-hidden="true">
+                  <ArrowDown size={22} />
                 </div>
               )}
-              <div className="route-info">
-                {v.planned ? (
-                  <span className="route-planned">В планах</span>
+              {i > 0 && cities.data && (
+                <NearbyStops
+                  from={visits[i - 1]}
+                  to={v}
+                  position={i}
+                  tripId={t.id}
+                  cities={cities.data}
+                  regions={regionNames}
+                  existing={existingPlaces}
+                  onAdd={onAdd}
+                />
+              )}
+              <article
+                className={`route-item panel ${dragId === v.id ? 'dragging' : ''} ${overId === v.id && dragId !== v.id ? 'drag-over' : ''}`}
+                key={v.id}
+                draggable={!routeAction.busy}
+                onDragStart={(e) => {
+                  setDragId(v.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(v.id));
+                }}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setOverId(null);
+                }}
+                onDragOver={(e) => {
+                  if (dragId === null) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (overId !== v.id) setOverId(v.id);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const source = dragId ?? Number(e.dataTransfer.getData('text/plain'));
+                  setDragId(null);
+                  setOverId(null);
+                  moveVisit(
+                    visits.findIndex((item) => item.id === source),
+                    i,
+                  );
+                }}
+              >
+                <span className="route-drag" title="Перетащите, чтобы изменить порядок">
+                  <GripVertical size={18} />
+                </span>
+                <span className="route-number">{i + 1}</span>
+                {v.photo_ids.length ? (
+                  <ProtectedImage
+                    className="route-thumb"
+                    path={`/photos/${v.photo_ids[0]}`}
+                    alt={v.name}
+                  />
                 ) : (
-                  <time dateTime={v.visited_on}>{date(v.visited_on)}</time>
+                  <div className="route-thumb no-photo">
+                    <MapPin size={22} />
+                  </div>
                 )}
-                <button
-                  className="title-button"
-                  onClick={() => (v.planned ? onAdd({ visit: v }) : setSelected(v))}
-                >
-                  <h3>{v.name}</h3>
-                </button>
-                <p className="line-clamp">
-                  {v.memory ||
-                    (v.planned ? 'Пункт маршрута' : v.emotions.join(' · ') || 'Без заметки')}
-                </p>
-              </div>
-              <div className="route-actions">
-                <button
-                  className="icon-button"
-                  aria-label={`Поднять ${v.name}`}
-                  title="Поднять выше"
-                  disabled={i === 0 || routeAction.busy}
-                  onClick={() => moveVisit(i, i - 1)}
-                >
-                  <ArrowUp size={17} />
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label={`Опустить ${v.name}`}
-                  title="Опустить ниже"
-                  disabled={i === visits.length - 1 || routeAction.busy}
-                  onClick={() => moveVisit(i, i + 1)}
-                >
-                  <ArrowDown size={17} />
-                </button>
-                <button
-                  className="icon-button"
-                  aria-label={`Редактировать ${v.name}`}
-                  onClick={() => onAdd({ visit: v })}
-                >
-                  <Pencil size={16} />
-                </button>
-                {v.planned && (
+                <div className="route-info">
+                  {v.planned ? (
+                    <span className="route-planned">В планах</span>
+                  ) : (
+                    <time dateTime={v.visited_on}>{date(v.visited_on)}</time>
+                  )}
+                  <button
+                    className="title-button"
+                    onClick={() => (v.planned ? onAdd({ visit: v }) : setSelected(v))}
+                  >
+                    <h3>{v.name}</h3>
+                  </button>
+                  <p className="line-clamp">
+                    {v.memory ||
+                      (v.planned ? 'Пункт маршрута' : v.emotions.join(' · ') || 'Без заметки')}
+                  </p>
+                </div>
+                <div className="route-actions">
                   <button
                     className="icon-button"
-                    aria-label={`Убрать ${v.name} из маршрута`}
-                    title="Убрать из маршрута"
-                    disabled={routeAction.busy}
-                    onClick={() => {
-                      void routeAction.run(async () => {
-                        await api(`/visits/${v.id}`, { method: 'DELETE' });
-                        void refresh();
-                        notice('Локация убрана из маршрута');
-                      });
-                    }}
+                    aria-label={`Поднять ${v.name}`}
+                    title="Поднять выше"
+                    disabled={i === 0 || routeAction.busy}
+                    onClick={() => moveVisit(i, i - 1)}
                   >
-                    <Trash2 size={16} />
+                    <ArrowUp size={17} />
                   </button>
-                )}
-              </div>
-            </article>
+                  <button
+                    className="icon-button"
+                    aria-label={`Опустить ${v.name}`}
+                    title="Опустить ниже"
+                    disabled={i === visits.length - 1 || routeAction.busy}
+                    onClick={() => moveVisit(i, i + 1)}
+                  >
+                    <ArrowDown size={17} />
+                  </button>
+                  <button
+                    className="icon-button"
+                    aria-label={`Редактировать ${v.name}`}
+                    onClick={() => onAdd({ visit: v })}
+                  >
+                    <Pencil size={16} />
+                  </button>
+                  {v.planned && (
+                    <button
+                      className="icon-button"
+                      aria-label={`Убрать ${v.name} из маршрута`}
+                      title="Убрать из маршрута"
+                      disabled={routeAction.busy}
+                      onClick={() => {
+                        void routeAction.run(async () => {
+                          await api(`/visits/${v.id}`, { method: 'DELETE' });
+                          void refresh();
+                          notice('Локация убрана из маршрута');
+                        });
+                      }}
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  )}
+                </div>
+              </article>
             </Fragment>
           ))}
         </div>

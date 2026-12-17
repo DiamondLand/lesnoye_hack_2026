@@ -68,9 +68,7 @@ export function Profile({
         </div>
         <div className="traveler-identity">
           <h2>{user.display_name || 'Путешественник'}</h2>
-          <p>
-            {home && <>{home.name}</>}
-          </p>
+          <p>{home && <>{home.name}</>}</p>
           <div className="traveler-photo">
             <label className="button secondary upload-button">
               <Upload size={16} />
@@ -372,7 +370,8 @@ export function Profile({
               </div>
               {!user.telegram_id && getTelegramMiniAppData() && (
                 <p className="muted telegram-mini-hint">
-                  Вы открыли приложение внутри Telegram — кнопка использует защищённые данные Mini App
+                  Вы открыли приложение внутри Telegram — кнопка использует защищённые данные Mini
+                  App
                 </p>
               )}
             </div>
