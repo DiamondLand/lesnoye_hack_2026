@@ -103,6 +103,11 @@ Email используется для email-входа, но для Telegram-в�
 Для Mini App заполните `TELEGRAM_BOT_TOKEN`. Для браузера укажите в BotFather разрешённый
 домен и используйте Telegram Login с областью `openid profile` и алгоритмом RS256.
 `TELEGRAM_CLIENT_ID` — числовой ID этого же бота, по умолчанию берётся из токена.
+`TELEGRAM_CLIENT_SECRET` — Client Secret из раздела Login Widget этого же бота в BotFather.
+Для сайта `https://map.oak-jads.ru` добавьте Trusted Origin `https://map.oak-jads.ru`
+и Redirect URI `https://map.oak-jads.ru/telegram-callback.html`.
+В браузерном OAuth используется PKCE. Код подтверждения действителен только для одного
+обмена и того же Redirect URI, с которым был начат вход.
 Без соответствующих настроек вход через Telegram вернёт 503.
 
 - В Mini App передайте `{"init_data":"<Telegram.WebApp.initData>"}`. Нужна полная строка,

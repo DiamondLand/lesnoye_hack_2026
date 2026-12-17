@@ -2,6 +2,7 @@ import base64
 import hashlib
 import hmac
 import json
+import logging
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl
@@ -14,6 +15,7 @@ from src.core import config
 from src.schema.auth_schema import TelegramOAuthSchema, TelegramSchema
 
 TELEGRAM_ISSUER = "https://oauth.telegram.org"
+logger = logging.getLogger("backend")
 TELEGRAM_KEYS = jwt.PyJWKClient(f"{TELEGRAM_ISSUER}/.well-known/jwks.json", timeout=5)
 
 
@@ -65,14 +67,15 @@ class TelegramService:
         # Use a form encoder instead of interpolating user-controlled redirect URIs.
         from urllib.parse import urlencode
 
-        body = urlencode(
-            {
-                "grant_type": "authorization_code",
-                "code": schema.code,
-                "redirect_uri": schema.redirect_uri,
-                "client_id": config.TELEGRAM_CLIENT_ID,
-            }
-        ).encode()
+        parameters = {
+            "grant_type": "authorization_code",
+            "code": schema.code,
+            "redirect_uri": schema.redirect_uri,
+            "client_id": config.TELEGRAM_CLIENT_ID,
+        }
+        if schema.code_verifier:
+            parameters["code_verifier"] = schema.code_verifier
+        body = urlencode(parameters).encode()
         credentials = base64.b64encode(
             f"{config.TELEGRAM_CLIENT_ID}:{config.TELEGRAM_CLIENT_SECRET}".encode()
         ).decode()
@@ -89,8 +92,26 @@ class TelegramService:
         try:
             with urlopen(request, timeout=10) as response:
                 result = json.loads(response.read())
-        except (HTTPError, URLError, TimeoutError, ValueError) as exc:
-            raise HTTPException(401, "Telegram OAuth не подтвердил авторизацию") from exc
+        except HTTPError as exc:
+            try:
+                details = json.loads(exc.read(4096))
+                reason = details.get("error")
+            except (ValueError, AttributeError):
+                reason = None
+            if reason not in {"invalid_client", "invalid_grant", "invalid_request"}:
+                reason = "unknown"
+            logger.warning("Telegram OAuth token exchange failed: HTTP %s, %s", exc.code, reason)
+            explanations = {
+                "invalid_client": "Проверьте Telegram Client ID и Client Secret на сервере",
+                "invalid_grant": "Код Telegram устарел или адрес возврата не совпадает — повторите вход",
+                "invalid_request": "Telegram отклонил параметры авторизации — повторите вход",
+            }
+            raise HTTPException(401, explanations.get(reason, "Telegram отклонил авторизацию")) from exc
+        except (URLError, TimeoutError) as exc:
+            logger.warning("Telegram OAuth token exchange unavailable: %s", type(exc).__name__)
+            raise HTTPException(503, "Не удалось связаться с Telegram — повторите вход") from exc
+        except ValueError as exc:
+            raise HTTPException(502, "Telegram вернул некорректный ответ") from exc
         id_token = result.get("id_token")
         if not isinstance(id_token, str) or not id_token:
             raise HTTPException(401, "Telegram OAuth не вернул id_token")

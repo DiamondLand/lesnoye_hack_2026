@@ -59,6 +59,9 @@ class TelegramSchema(InputSchema):
 
 class TelegramOAuthSchema(InputSchema):
     code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4096)]
+    code_verifier: Annotated[
+        str, StringConstraints(pattern=r"^[A-Za-z0-9._~-]{43,128}$")
+    ] | None = None
     redirect_uri: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2048)
     ]

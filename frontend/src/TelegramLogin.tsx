@@ -3,7 +3,7 @@ import { Send } from 'lucide-react';
 
 export type TelegramCredential =
   | { init_data: string }
-  | { code: string; redirect_uri: string };
+  | { code: string; redirect_uri: string; code_verifier: string };
 
 export interface TelegramConfig {
   enabled: boolean;
@@ -41,6 +41,11 @@ function randomState() {
   crypto.getRandomValues(bytes);
   return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
+async function codeChallenge(verifier: string) {
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+  return btoa(String.fromCharCode(...new Uint8Array(hash)))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
 
 /** Browser OAuth and Telegram Mini App login share one button but use separate proofs. */
 export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
@@ -55,9 +60,13 @@ export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
       sessionStorage.removeItem(PENDING_KEY);
       setBusy(false);
       if (!pending) return;
-      const expected = JSON.parse(pending) as { state: string; redirectUri: string };
+      const expected = JSON.parse(pending) as { state: string; redirectUri: string; verifier: string };
       if (event.data.state !== expected.state || !event.data.code) return;
-      onCredential({ code: event.data.code, redirect_uri: expected.redirectUri });
+      onCredential({
+        code: event.data.code,
+        redirect_uri: expected.redirectUri,
+        code_verifier: expected.verifier,
+      });
     };
     window.addEventListener('message', receive);
     return () => window.removeEventListener('message', receive);
@@ -70,26 +79,35 @@ export function TelegramLoginButton({ config, disabled, onCredential }: Props) {
     }
     const clientId = Number(config?.client_id);
     if (!Number.isSafeInteger(clientId) || clientId <= 0) return;
-    const state = randomState();
-    const redirectUri = `${window.location.origin}${CALLBACK_PATH}`;
-    sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state, redirectUri }));
-    const params = new URLSearchParams({
-      client_id: String(clientId),
-      response_type: 'code',
-      redirect_uri: redirectUri,
-      scope: 'openid profile',
-      state,
-    });
     const popup = window.open(
-      `https://oauth.telegram.org/auth?${params.toString()}`,
+      '',
       'telegram-oauth',
       'popup,width=520,height=720',
     );
-    if (!popup) {
-      sessionStorage.removeItem(PENDING_KEY);
-      return;
-    }
+    if (!popup) return;
     setBusy(true);
+    void (async () => {
+      try {
+        const state = randomState();
+        const verifier = randomState() + randomState();
+        const redirectUri = `${window.location.origin}${CALLBACK_PATH}`;
+        const challenge = await codeChallenge(verifier);
+        const params = new URLSearchParams({
+          client_id: String(clientId),
+          response_type: 'code',
+          redirect_uri: redirectUri,
+          scope: 'openid profile',
+          state,
+          code_challenge: challenge,
+          code_challenge_method: 'S256',
+        });
+        sessionStorage.setItem(PENDING_KEY, JSON.stringify({ state, redirectUri, verifier }));
+        popup.location.href = `https://oauth.telegram.org/auth?${params.toString()}`;
+      } catch {
+        popup.close();
+        setBusy(false);
+      }
+    })();
   };
 
   return (

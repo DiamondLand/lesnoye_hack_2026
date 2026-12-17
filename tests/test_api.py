@@ -13,7 +13,8 @@ from email.parser import BytesParser
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
-from urllib.parse import urlencode
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, urlencode
 
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -566,6 +567,35 @@ class TravelTest(unittest.TestCase):
             self.call("POST", path, 422, json={**body, "code": "another-code"})
             self.call("POST", path, 422, json={"redirect_uri": callback})
             self.assertEqual(exchange.call_count, 4)
+
+    def test_telegram_oauth_code_exchange_uses_pkce(self):
+        from src.schema.auth_schema import TelegramOAuthSchema
+        from src.service.telegram_service import TelegramService
+
+        schema = TelegramOAuthSchema(
+            code="one-time-code",
+            redirect_uri="https://map.oak-jads.ru/telegram-callback.html",
+            code_verifier="a" * 64,
+        )
+        response = self.enterContext(patch("src.service.telegram_service.urlopen"))
+        response.return_value.__enter__.return_value.read.return_value = b'{"id_token":"signed"}'
+        with patch.object(config, "TELEGRAM_CLIENT_SECRET", "test-secret"):
+            self.assertEqual(TelegramService.exchange_code(schema), "signed")
+        request = response.call_args.args[0]
+        self.assertEqual(parse_qs(request.data.decode())["code_verifier"], ["a" * 64])
+        self.assertEqual(
+            parse_qs(request.data.decode())["redirect_uri"], [schema.redirect_uri]
+        )
+
+        response.side_effect = HTTPError(
+            request.full_url, 400, "Bad Request", {},
+            BytesIO(b'{"error":"invalid_client"}'),
+        )
+        with (
+            patch.object(config, "TELEGRAM_CLIENT_SECRET", "test-secret"),
+            self.assertRaisesRegex(Exception, "Client ID и Client Secret"),
+        ):
+            TelegramService.exchange_code(schema)
 
     def test_telegram_registration_and_first_password(self):
         email = "telegram@example.org"
