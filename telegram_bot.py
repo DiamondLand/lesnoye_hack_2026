@@ -4,11 +4,12 @@ import asyncio
 import html
 import logging
 import os
-
 from pathlib import Path
-from aiogram import Bot, Dispatcher, Router
+
+from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command
 from aiogram.types import (
     BotCommand,
@@ -109,8 +110,8 @@ async def analytics_service_command(message: Message) -> None:
     )
     try:
         await msg.delete()
-    except:
-        pass
+    except TelegramAPIError as exc:
+        LOGGER.debug("Не удалось удалить сообщение о расчёте аналитики: %s", exc)
 
 
 @ROUTER.message(Command("stats"))
@@ -143,8 +144,8 @@ async def top_cities_command(message: Message) -> None:
         return
     rows = (await AnalyticsService.summary()).get("cities", [])[:10]
     if not rows:
-        await message.answer("Пока недостаточно данных для показа городов")
-        return
+        return await message.answer("Пока недостаточно данных для показа городов")
+
     text = "<b>Топ городов</b>\n" + "\n".join(
         f"{index}. {html.escape(row['city_name'])} — {row['visits']} посещ."
         for index, row in enumerate(rows, 1)
@@ -152,7 +153,7 @@ async def top_cities_command(message: Message) -> None:
     await message.answer(text)
 
 
-@ROUTER.message(Command())
+@ROUTER.message(F.text.startswith("/"))
 async def any_command(message: Message) -> None:
     await ask_for_mini_app(message)
 

@@ -547,6 +547,13 @@ class TravelTest(unittest.TestCase):
             token = jwt.encode({**claims, "id": None}, key, algorithm="RS256")
             rejected = self.call("POST", "/auth/telegram", 401, json={"id_token": token})
             self.assertIn("profile", rejected["detail"])
+            token = jwt.encode(
+                {**claims, "iat": now - 900, "exp": now + 300},
+                key,
+                algorithm="RS256",
+            )
+            accepted = self.call("POST", "/auth/telegram", json={"id_token": token})
+            self.assertEqual(accepted["user"], login["user"])
 
     def test_telegram_oauth_login_and_link(self):
         profile = self.register("oauth_link")["user"]

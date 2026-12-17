@@ -65,8 +65,6 @@ def _browser(id_token: str) -> int:
         raise HTTPException(401, "Срок действия входа через Telegram истёк — повторите вход") from exc
     except jwt.InvalidSignatureError as exc:
         raise HTTPException(401, "Подпись Telegram не прошла проверку") from exc
-    if time.time() - int(claims["iat"]) > 600:
-        raise HTTPException(401, "Срок действия входа через Telegram истёк — повторите вход")
     profile_id = claims.get("id")
     if profile_id is None:
         raise HTTPException(401, "Telegram не передал ID профиля — проверьте область profile")
