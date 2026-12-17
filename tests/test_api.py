@@ -482,7 +482,7 @@ class TravelTest(unittest.TestCase):
         self.mail.side_effect = OSError("SMTP unavailable")
         with patch.object(config, "MODE", "DEV"), patch.object(config, "MAIL_CODE_TO_CONSOLE", True):
             response = self.call("POST", "/auth/code", json={"email": email, "purpose": "register"})
-        self.assertIn("консоли", response["message"])
+        self.assertIn("направили", response["message"])
         code = self.mail.call_args.args[-1]
         self.mail.side_effect = None
         self.call("POST", "/auth/register", 201, json={
@@ -570,13 +570,13 @@ class TravelTest(unittest.TestCase):
         with (
             patch("src.service.auth_service.TelegramService.exchange_code", return_value="token")
             as exchange,
-            patch("src.service.auth_service.TelegramService.verify", return_value=3003),
+            patch("src.service.auth_service.TelegramService.verify", return_value=4003),
         ):
             for field in ("code", "oauth_code"):
                 with self.subTest(field=field):
                     body = {field: "browser-code", "redirect_uri": callback}
                     linked = self.call("POST", path + "/link", json=body)
-                    self.assertEqual(linked["telegram_id"], 3003)
+                    self.assertEqual(linked["telegram_id"], 4003)
                     self.client.headers.pop("Authorization")
                     session = self.call("POST", path, json=body)
                     self.assertEqual(session["user"]["id"], profile["id"])

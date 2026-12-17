@@ -17,7 +17,7 @@ export function AchievementCard({ a }: { a: Achievement }) {
   return (
     <article className={`achievement-card panel ${a.unlocked ? 'unlocked' : 'locked'}`}>
       <div className="badge-wrap">
-        <img src={`/assets/${badge[a.key] || 'achievement-landmarks-v2'}.png`} alt="" />
+        <img src={`/assets/${badge[a.key] || 'achievement-landmarks-v2'}.webp`} alt="" />
         {a.unlocked ? (
           <span className="badge-state">
             <Check size={14} />
@@ -51,7 +51,7 @@ export function Achievements() {
   return (
     <>
       <div className="progress-hero panel">
-        <img src="/assets/premium-compass-v2.png" alt="" />
+        <img src="/assets/premium-compass-v2.webp" alt="" />
         <div>
           <h2>Каждое открытие имеет значение</h2>
           <p>
@@ -125,7 +125,7 @@ export function Collections({ onAdd }: { onAdd: AddVisit }) {
           <article className="panel collection-card" key={c.key}>
             <div className={`collection-art collection-art-${i % 3}`}>
               <img
-                src={`/assets/${['achievement-collection-v2', 'achievement-country-v2', 'achievement-regions-v2', 'achievement-landmarks-v2', 'achievement-districts-v2'][i % 5]}.png`}
+                src={`/assets/${['achievement-collection-v2', 'achievement-country-v2', 'achievement-regions-v2', 'achievement-landmarks-v2', 'achievement-districts-v2'][i % 5]}.webp`}
                 alt=""
               />
               {c.completed && (

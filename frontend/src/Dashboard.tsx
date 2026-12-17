@@ -28,7 +28,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
             <span>% России</span>
           </p>
           <div className="hero-level">
-            <img src="/assets/premium-crest-v2.png" alt="" />
+            <img src="/assets/premium-crest-v2.webp" alt="" />
             <div>
               <strong>{s.level}</strong>
               <Progress value={s.regions} total={s.next_level_regions || s.total_regions} />
@@ -75,7 +75,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
                 .slice(0, 4)
                 .map((a) => (
                   <Link to="/progress" className={a.unlocked ? '' : 'locked'} key={a.key}>
-                    <img src={`/assets/${badge[a.key]}.png`} alt="" />
+                    <img src={`/assets/${badge[a.key]}.webp`} alt="" />
                     <strong>{a.name}</strong>
                     <small>{a.unlocked ? 'Получено' : `${a.current} / ${a.target}`}</small>
                   </Link>
