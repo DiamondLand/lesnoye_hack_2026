@@ -18,6 +18,14 @@ class UserORM(BaseORM):
     avatar_updated_at: datetime | None = fields.DatetimeField(null=True)
 
     @property
+    def has_password(self) -> bool:
+        return bool(self.password_hash)
+
+    @property
+    def needs_email(self) -> bool:
+        return self.telegram_id is not None and self.email == f"telegram-{self.telegram_id}@telegram.invalid"
+
+    @property
     def has_avatar(self) -> bool:
         return self.avatar_updated_at is not None
 

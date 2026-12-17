@@ -201,16 +201,21 @@ class AuthService:
 
     @staticmethod
     async def request_password_change_code(user: UserORM) -> dict[str, str] | str:
+        if user.needs_email:
+            raise HTTPException(400, "Сначала привяжите почту")
         return await send_confirmation_code(user.email, "password_change")
 
     @staticmethod
     async def change_password_authenticated(
         user: UserORM, schema: PasswordChangeSchema, request: Request | None = None
     ) -> dict:
-        valid = await asyncio.to_thread(
+        if user.needs_email:
+            raise HTTPException(400, "Сначала привяжите почту")
+        if user.has_password and not schema.current_password:
+            raise HTTPException(422, "Введите текущий пароль")
+        if user.has_password and not await asyncio.to_thread(
             verify_password, schema.current_password.get_secret_value(), user.password_hash
-        )
-        if not valid:
+        ):
             raise HTTPException(401, "Неверный текущий пароль")
         code = await check_confirmation_code(
             CodeSchema(email=user.email, code=schema.code), "password_change"
@@ -223,7 +228,7 @@ class AuthService:
                 .select_for_update()
                 .first()
             )
-            if not current or current.password_hash != user.password_hash:
+            if not current or current.password_hash != user.password_hash or current.email != user.email:
                 raise HTTPException(401, "Пароль изменился")
             current.password_hash = encoded
             current.token_version += 1
@@ -242,6 +247,8 @@ class AuthService:
     async def request_email_change_code(
         user: UserORM, schema: EmailChangeRequestSchema
     ) -> dict[str, str] | str:
+        if not user.needs_email and not user.has_password:
+            raise HTTPException(400, "Сначала создайте пароль в разделе безопасности")
         if schema.new_email == user.email:
             raise HTTPException(422, "Почта не изменилась")
         if await UserORM.filter(email=schema.new_email, is_deleted=False).exists():
@@ -250,11 +257,16 @@ class AuthService:
 
     @staticmethod
     async def change_email(user: UserORM, schema: EmailChangeSchema) -> UserORM:
-        valid = await asyncio.to_thread(
-            verify_password, schema.password.get_secret_value(), user.password_hash
-        )
-        if not valid:
-            raise HTTPException(401, "Неверный пароль")
+        first_email = user.needs_email and not user.has_password
+        if not first_email:
+            if not user.has_password:
+                raise HTTPException(400, "Сначала создайте пароль в разделе безопасности")
+            if not schema.password:
+                raise HTTPException(422, "Введите текущий пароль")
+            if not await asyncio.to_thread(
+                verify_password, schema.password.get_secret_value(), user.password_hash
+            ):
+                raise HTTPException(401, "Неверный пароль")
         code = await check_confirmation_code(
             CodeSchema(email=schema.new_email, code=schema.code), "email_change"
         )
@@ -267,13 +279,19 @@ class AuthService:
                     .select_for_update()
                     .first()
                 )
-                if not current:
+                if (
+                    not current or current.email != old_email
+                    or current.password_hash != user.password_hash
+                    or current.telegram_id != user.telegram_id
+                ):
                     raise HTTPException(401, "Требуется повторный вход")
                 if await UserORM.filter(email=schema.new_email).exclude(id=user.id).exists():
                     raise HTTPException(409, "Почта уже занята")
                 current.email = schema.new_email
                 await current.save()
                 result = current
+            if first_email:
+                return result
             await _send_notice(
                 old_email,
                 f"Почта аккаунта изменена | {config.APP_TITLE}",

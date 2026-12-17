@@ -96,7 +96,7 @@ class PasswordSchema(CodeSchema):
 
 
 class PasswordChangeSchema(InputSchema):
-    current_password: Password
+    current_password: Password | None = None
     new_password: Password
     code: Code
 
@@ -111,7 +111,7 @@ class EmailChangeRequestSchema(InputSchema):
 
 
 class EmailChangeSchema(EmailChangeRequestSchema):
-    password: Password
+    password: Password | None = None
     code: Code
 
 
@@ -137,6 +137,7 @@ class UserSchema(BaseModel):
     bio: str | None = None
     home_region_code: str | None = None
     has_avatar: bool = False
+    has_password: bool
 
     @field_validator("home_region_code")
     @classmethod

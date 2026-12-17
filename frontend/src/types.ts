@@ -6,6 +6,7 @@ export interface User {
   home_region_code: string | null;
   has_avatar: boolean;
   telegram_id: number | null;
+  has_password: boolean;
   created_at: string;
 }
 export interface Session {

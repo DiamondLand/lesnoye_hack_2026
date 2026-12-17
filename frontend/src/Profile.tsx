@@ -325,17 +325,20 @@ export function Profile({
                   {telegramOnly ? 'Email не подключён · используется Telegram' : user.email}
                 </small>
               </span>
-              <button className="text-button" onClick={() => setSecurity('email')}>
-                Изменить
+              <button className="text-button" disabled={!telegramOnly && !user.has_password}
+                onClick={() => setSecurity('email')}>
+                {telegramOnly ? 'Привязать почту' : 'Изменить'}
               </button>
             </div>
             <div className="setting-row">
               <span>
                 <strong>Пароль</strong>
-                <small>Подтверждение кодом из письма</small>
+                <small>{telegramOnly ? 'Сначала привяжите почту' : user.has_password
+                  ? 'Подтверждение кодом из письма'
+                  : 'Создайте пароль для входа по почте и смены адреса'}</small>
               </span>
-              <button className="text-button" onClick={() => setSecurity('password')}>
-                Изменить
+              <button className="text-button" disabled={telegramOnly} onClick={() => setSecurity('password')}>
+                {user.has_password ? 'Изменить' : 'Создать пароль'}
               </button>
             </div>
             <div className="telegram-connection">
@@ -493,15 +496,16 @@ function SecurityModal({
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
+  const firstEmail = kind === 'email' && user.email.endsWith('@telegram.invalid');
   const action = useAction();
   const notice = useNotice();
   return (
     <Modal
       title={
         kind === 'password'
-          ? 'Изменить пароль'
+          ? user.has_password ? 'Изменить пароль' : 'Создать пароль'
           : kind === 'email'
-            ? 'Изменить почту'
+            ? firstEmail ? 'Привязать почту' : 'Изменить почту'
             : 'Удалить аккаунт'
       }
       onClose={onClose}
@@ -525,13 +529,15 @@ function SecurityModal({
             }
             if (kind === 'password') {
               const session = await send<Session>('/auth/password/change', {
-                current_password: current,
+                current_password: user.has_password ? current : undefined,
                 new_password: password,
                 code,
               });
               setToken(session.access_token);
             } else if (kind === 'email') {
-              await send('/auth/email/change', { new_email: email, password: current, code });
+              await send('/auth/email/change', {
+                new_email: email, password: user.has_password ? current : undefined, code,
+              });
             } else {
               if (!confirmed) throw new Error('Поставьте отметку, если готовы удалить данные');
               await send('/auth/me', { code }, 'DELETE');
@@ -542,7 +548,7 @@ function SecurityModal({
             notice(
               kind === 'password'
                 ? 'Пароль изменён, прежние сеансы завершены'
-                : 'Адрес почты изменён',
+                : firstEmail ? 'Почта привязана. Теперь можно создать пароль' : 'Адрес почты изменён',
             );
             onClose();
           });
@@ -570,7 +576,7 @@ function SecurityModal({
         )}
         {sent && (
           <>
-            {kind !== 'delete' && (
+            {kind !== 'delete' && user.has_password && (
               <label>
                 Текущий пароль
                 <input

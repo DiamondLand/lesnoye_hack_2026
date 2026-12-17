@@ -644,6 +644,34 @@ class TravelTest(unittest.TestCase):
         ):
             TelegramService.exchange_code(schema)
 
+    def test_telegram_first_email_and_password(self):
+        tg = telegram_data(4512)
+        session = self.call("POST", "/auth/telegram", json=tg)
+        self.use(session)
+        self.assertFalse(session["user"]["has_password"])
+        self.call("POST", "/auth/password/change/code", 400)
+        email = "from_telegram@example.org"
+        request = {"new_email": email}
+        code = self.action_code("/auth/email/change/code", json=request)
+        wrong = f"{(int(code) + 1) % 1000000:06}"
+        self.call("POST", "/auth/email/change", 400, json={**request, "code": wrong})
+        linked = self.call("POST", "/auth/email/change", json={**request, "code": code})
+        self.assertEqual(linked["email"], email)
+        self.assertEqual(linked["telegram_id"], 4512)
+        other = {"new_email": "another_mail@example.org"}
+        self.call("POST", "/auth/email/change", 400, json={**other, "code": code})
+        password = "Example1234"
+        body = {"new_password": password, "code": self.action_code("/auth/password/change/code")}
+        updated = self.call("POST", "/auth/password/change", json=body)
+        self.assertTrue(updated["user"]["has_password"])
+        self.use(updated)
+        self.call("POST", "/auth/password/change", 422, json=body)
+        self.call("POST", "/auth/email/change", 422, json={**other, "code": code})
+        by_email = self.call("POST", "/auth/login", json={"email": email, "password": password})
+        by_telegram = self.call("POST", "/auth/telegram", json=tg)
+        for result in (by_email, by_telegram):
+            self.assertEqual(result["user"]["id"], session["user"]["id"])
+
     def test_telegram_registration_and_first_password(self):
         email = "telegram@example.org"
         body = {"email": email, "telegram": telegram_data(2002), "code": self.code(email)}
