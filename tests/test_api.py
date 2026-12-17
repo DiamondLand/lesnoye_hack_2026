@@ -526,6 +526,14 @@ class TravelTest(unittest.TestCase):
         self.register("second_user")
         self.call("POST", "/auth/telegram/link", 409, json=telegram_data(1002))
 
+        malformed = self.call(
+            "POST",
+            "/auth/telegram",
+            401,
+            json={"init_data": "user=%FF&hash=bad"},
+        )
+        self.assertIn("данные Mini App", malformed["detail"])
+
         key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
         now = int(time.time())
         claims = {

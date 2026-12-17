@@ -131,6 +131,7 @@ class TelegramService:
 
     @staticmethod
     def verify(schema: TelegramSchema) -> int:
+        source = "Mini App" if schema.init_data else "браузерного Telegram Login"
         try:
             telegram_id = (
                 _mini_app(schema.init_data) if schema.init_data else _browser(schema.id_token)
@@ -140,6 +141,15 @@ class TelegramService:
             return telegram_id
         except jwt.PyJWKClientConnectionError as exc:
             raise HTTPException(503, "Не удалось получить ключи Telegram") from exc
+        except UnicodeDecodeError as exc:
+            logger.warning("Telegram %s payload is not valid UTF-8", source)
+            raise HTTPException(
+                401,
+                f"Telegram передал повреждённые данные {source} — откройте вход заново",
+            ) from exc
         except (ValueError, KeyError, TypeError, jwt.PyJWTError) as exc:
-            logger.warning("Telegram credential validation failed: %s", type(exc).__name__)
-            raise HTTPException(401, "Недействительные данные Telegram") from exc
+            logger.warning("Telegram %s validation failed: %s", source, type(exc).__name__)
+            raise HTTPException(
+                401,
+                f"Недействительные данные {source} — повторите вход",
+            ) from exc
