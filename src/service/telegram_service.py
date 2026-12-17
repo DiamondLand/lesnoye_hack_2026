@@ -1,11 +1,14 @@
 import base64
+import gzip
 import hashlib
 import hmac
 import json
 import logging
 import time
+import zlib
 from dataclasses import dataclass
 from http.client import HTTPException as HTTPClientError
+from io import BytesIO
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
@@ -19,7 +22,49 @@ from src.service.photo_service import MAX_AVATAR_BYTES, prepare_avatar
 
 TELEGRAM_ISSUER = "https://oauth.telegram.org"
 logger = logging.getLogger("backend")
-TELEGRAM_KEYS = jwt.PyJWKClient(f"{TELEGRAM_ISSUER}/.well-known/jwks.json", timeout=5)
+
+
+def _telegram_json(response) -> dict:
+    # Telegram can return gzip even when urllib requests identity encoding.
+    limit = 256 * 1024
+    data = response.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("Oversized Telegram response")
+    if data.startswith(b"\x1f\x8b"):
+        try:
+            with gzip.GzipFile(fileobj=BytesIO(data)) as stream:
+                data = stream.read(limit + 1)
+        except (OSError, EOFError, zlib.error) as exc:
+            raise ValueError("Invalid Telegram gzip response") from exc
+        if len(data) > limit:
+            raise ValueError("Oversized Telegram response")
+    payload = json.loads(data)
+    if not isinstance(payload, dict):
+        raise ValueError("Expected a Telegram JSON object")
+    return payload
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class TelegramKeys(jwt.PyJWKClient):
+    def fetch_data(self) -> dict:
+        request = Request(self.uri, headers={"Accept": "application/json", "Accept-Encoding": "gzip"})
+        try:
+            with build_opener(_NoRedirect()).open(request, timeout=self.timeout) as response:
+                payload = _telegram_json(response)
+            if not isinstance(payload.get("keys"), list) or not payload["keys"]:
+                raise ValueError("Missing Telegram keys")
+        except (OSError, HTTPClientError, ValueError) as exc:
+            logger.warning("Telegram JWKS unavailable: %s", type(exc).__name__)
+            raise jwt.PyJWKClientConnectionError("Telegram JWKS unavailable") from exc
+        self._last_successful_fetch = time.monotonic()
+        return payload
+
+
+TELEGRAM_KEYS = TelegramKeys(f"{TELEGRAM_ISSUER}/.well-known/jwks.json", timeout=5)
 
 
 def _trusted_photo(url: str) -> bool:
@@ -143,10 +188,10 @@ class TelegramService:
         )
         try:
             with urlopen(request, timeout=10) as response:
-                result = json.loads(response.read())
+                result = _telegram_json(response)
         except HTTPError as exc:
             try:
-                details = json.loads(exc.read(4096))
+                details = _telegram_json(exc)
                 reason = details.get("error")
             except (ValueError, AttributeError):
                 reason = None

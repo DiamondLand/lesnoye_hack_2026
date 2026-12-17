@@ -591,6 +591,39 @@ class TravelTest(unittest.TestCase):
             accepted = self.call("POST", "/auth/telegram", json={"id_token": token})
             self.assertEqual(accepted["user"], login["user"])
 
+    def test_telegram_oauth_gzip(self):
+        import gzip
+        from src.service.telegram_service import TelegramKeys
+
+        private = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        key = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private.public_key()))
+        key.update(kid="test", alg="RS256", use="sig")
+        now = int(time.time())
+        token = jwt.encode(
+            {"iss": TELEGRAM_ISSUER, "aud": "123456", "sub": "777", "id": 777,
+             "iat": now, "exp": now + 300},
+            private, algorithm="RS256", headers={"kid": "test"},
+        )
+        path = "/auth/telegram/oauth"
+        body = {"code": "test-code", "redirect_uri": "https://map.oak-jads.ru/telegram-callback.html"}
+        with (
+            patch.object(config, "TELEGRAM_CLIENT_SECRET", "test-secret"),
+            patch("src.service.telegram_service.TELEGRAM_KEYS", TelegramKeys(TELEGRAM_KEYS.uri)),
+            patch("src.service.telegram_service.urlopen") as exchange,
+            patch("src.service.telegram_service.build_opener") as opener,
+        ):
+            exchange.return_value.__enter__.return_value.read.return_value = gzip.compress(
+                json.dumps({"id_token": token}).encode()
+            )
+            response = opener.return_value.open.return_value.__enter__.return_value
+            response.read.return_value = b"\x1f\x8btruncated"
+            self.call("POST", path, 503, json=body)
+            response.read.return_value = gzip.compress(json.dumps({"keys": [key]}).encode())
+            session = self.call("POST", path, json=body)
+            self.assertEqual(session["user"]["telegram_id"], 777)
+            self.call("POST", path, json=body)
+            self.assertEqual(opener.return_value.open.call_count, 2)
+
     def test_telegram_oauth_login_and_link(self):
         profile = self.register("oauth_link")["user"]
         path = "/auth/telegram/oauth"
