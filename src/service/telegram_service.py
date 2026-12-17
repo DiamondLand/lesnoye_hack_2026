@@ -43,20 +43,34 @@ def _browser(id_token: str) -> int:
     """В браузере Telegram Login передаёт подписанный ID-токен с полем id."""
     if not config.TELEGRAM_CLIENT_ID:
         raise HTTPException(503, "Не настроен Telegram Login")
-    if jwt.get_unverified_header(id_token).get("alg") != "RS256":
-        raise ValueError
+    header = jwt.get_unverified_header(id_token)
+    if header.get("alg") not in {"RS256", "ES256"}:
+        raise HTTPException(401, "Алгоритм подписи Telegram не поддерживается")
     key = TELEGRAM_KEYS.get_signing_key_from_jwt(id_token)
-    claims = jwt.decode(
-        id_token,
-        key.key,
-        algorithms=["RS256"],
-        audience=config.TELEGRAM_CLIENT_ID,
-        issuer=TELEGRAM_ISSUER,
-        options={"require": ["exp", "iat", "sub", "id"]},
-    )
+    try:
+        claims = jwt.decode(
+            id_token,
+            key.key,
+            algorithms=["RS256", "ES256"],
+            audience=config.TELEGRAM_CLIENT_ID,
+            issuer=TELEGRAM_ISSUER,
+            options={"require": ["exp", "iat", "sub"]},
+        )
+    except jwt.InvalidAudienceError as exc:
+        logger.warning("Telegram ID token audience does not match configured client ID")
+        raise HTTPException(401, "Telegram Client ID на сервере не совпадает с ID бота") from exc
+    except jwt.InvalidIssuerError as exc:
+        raise HTTPException(401, "Недопустимый издатель токена Telegram") from exc
+    except jwt.ExpiredSignatureError as exc:
+        raise HTTPException(401, "Срок действия входа через Telegram истёк — повторите вход") from exc
+    except jwt.InvalidSignatureError as exc:
+        raise HTTPException(401, "Подпись Telegram не прошла проверку") from exc
     if time.time() - int(claims["iat"]) > 600:
-        raise ValueError
-    return claims["id"]
+        raise HTTPException(401, "Срок действия входа через Telegram истёк — повторите вход")
+    profile_id = claims.get("id")
+    if profile_id is None:
+        raise HTTPException(401, "Telegram не передал ID профиля — проверьте область profile")
+    return int(profile_id)
 
 
 class TelegramService:
@@ -129,4 +143,5 @@ class TelegramService:
         except jwt.PyJWKClientConnectionError as exc:
             raise HTTPException(503, "Не удалось получить ключи Telegram") from exc
         except (ValueError, KeyError, TypeError, jwt.PyJWTError) as exc:
+            logger.warning("Telegram credential validation failed: %s", type(exc).__name__)
             raise HTTPException(401, "Недействительные данные Telegram") from exc

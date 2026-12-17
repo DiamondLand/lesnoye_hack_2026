@@ -36,9 +36,7 @@ PURPOSE_REQUIRES_EXISTING_USER = {
 
 async def send_confirmation_code(email: str, purpose: str) -> dict[str, str] | str:
     """Создать код, сохранить его и отправить на почту."""
-    result = {"message": "Если действие доступно, код отправлен на почту"}
-    if config.MODE == "DEV" and config.MAIL_CODE_TO_CONSOLE:
-        result = {"message": "Если действие доступно, код показан в консоли backend. Письмо может не прийти."}
+    result = {"message": "Если такой аккаунт существует, мы направили на него код"}
     if purpose not in PURPOSE_REQUIRES_EXISTING_USER:
         raise ValueError(f"Неизвестное назначение кода: {purpose}")
     exists = await UserORM.filter(email=email, is_deleted=False).exists()
