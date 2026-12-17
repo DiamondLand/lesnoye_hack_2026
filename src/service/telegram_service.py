@@ -4,22 +4,62 @@ import hmac
 import json
 import logging
 import time
+from dataclasses import dataclass
+from http.client import HTTPException as HTTPClientError
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qsl
-from urllib.request import Request, urlopen
+from urllib.parse import parse_qsl, urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
 import jwt
 from fastapi import HTTPException
 
 from src.core import config
 from src.schema.auth_schema import TelegramOAuthSchema, TelegramSchema
+from src.service.photo_service import MAX_AVATAR_BYTES, prepare_avatar
 
 TELEGRAM_ISSUER = "https://oauth.telegram.org"
 logger = logging.getLogger("backend")
 TELEGRAM_KEYS = jwt.PyJWKClient(f"{TELEGRAM_ISSUER}/.well-known/jwks.json", timeout=5)
 
 
-def _mini_app(init_data: str) -> int:
+def _trusted_photo(url: str) -> bool:
+    parts = urlsplit(url)
+    host = parts.netloc.lower()
+    return parts.scheme == "https" and (
+        host in {"t.me", "telegram.org", "telesco.pe"}
+        or host.endswith((".telegram.org", ".telesco.pe", ".cdn-telegram.org"))
+    )
+
+
+class _PhotoRedirect(HTTPRedirectHandler):
+    max_redirections = 2
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _trusted_photo(newurl):
+            return None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+@dataclass(frozen=True)
+class TelegramProfile:
+    id: int
+    name: str | None = None
+    photo_url: str | None = None
+
+    def avatar(self) -> bytes | None:
+        try:
+            if not self.photo_url or not _trusted_photo(self.photo_url):
+                return None
+            with build_opener(_PhotoRedirect()).open(self.photo_url, timeout=2) as response:
+                data = response.read(MAX_AVATAR_BYTES + 1)
+            if len(data) <= MAX_AVATAR_BYTES:
+                return prepare_avatar(data)
+        except (OSError, ValueError, HTTPClientError, HTTPException):
+            logger.info("Telegram profile photo unavailable")
+        return None
+
+
+def _mini_app(init_data: str) -> dict:
     """Проверить подпись исходной строки Telegram.WebApp.initData."""
     if not config.TELEGRAM_BOT_TOKEN:
         raise HTTPException(503, "Не настроен токен Telegram-бота")
@@ -36,10 +76,10 @@ def _mini_app(init_data: str) -> int:
         raise ValueError
     if not -30 <= time.time() - int(values["auth_date"]) <= 600:
         raise ValueError
-    return json.loads(values["user"])["id"]
+    return json.loads(values["user"])
 
 
-def _browser(id_token: str) -> int:
+def _browser(id_token: str) -> dict:
     """В браузере Telegram Login передаёт подписанный ID-токен с полем id."""
     if not config.TELEGRAM_CLIENT_ID:
         raise HTTPException(503, "Не настроен Telegram Login")
@@ -68,7 +108,7 @@ def _browser(id_token: str) -> int:
     profile_id = claims.get("id")
     if profile_id is None:
         raise HTTPException(401, "Telegram не передал ID профиля — проверьте область profile")
-    return int(profile_id)
+    return {**claims, "id": int(profile_id)}
 
 
 class TelegramService:
@@ -130,15 +170,26 @@ class TelegramService:
         return id_token
 
     @staticmethod
-    def verify(schema: TelegramSchema) -> int:
+    def verify(schema: TelegramSchema) -> TelegramProfile:
         source = "Mini App" if schema.init_data else "браузерного Telegram Login"
         try:
-            telegram_id = (
+            profile = (
                 _mini_app(schema.init_data) if schema.init_data else _browser(schema.id_token)
             )
+            telegram_id = profile["id"]
             if type(telegram_id) is not int or not 0 < telegram_id < 2**63:
                 raise ValueError
-            return telegram_id
+            name = profile.get("name")
+            if not isinstance(name, str) or not name.strip():
+                name = " ".join(
+                    part for key in ("first_name", "last_name", "given_name", "family_name")
+                    if isinstance(part := profile.get(key), str)
+                )
+            photo = profile.get("photo_url") or profile.get("picture")
+            return TelegramProfile(
+                telegram_id, " ".join(name.split())[:100].strip() or None,
+                photo if isinstance(photo, str) else None,
+            )
         except jwt.PyJWKClientConnectionError as exc:
             raise HTTPException(503, "Не удалось получить ключи Telegram") from exc
         except UnicodeDecodeError as exc:

@@ -360,7 +360,9 @@ export function Profile({
                           'code' in credential
                             ? '/auth/telegram/oauth/link'
                             : '/auth/telegram/link';
-                        await send(path, credential);
+                        const linked = await send<User>(path, credential);
+                        if (!user.display_name && linked.display_name)
+                          setName((current) => current || linked.display_name || '');
                         await refresh();
                         notice('Telegram подключён к вашему профилю');
                       })

@@ -24,17 +24,17 @@ from PIL import Image, TiffImagePlugin
 from src.cli import app
 from src.core import config, lifespan
 from src.core.security import create_access_token, hash_password, verify_password
-from src.service.telegram_service import TELEGRAM_ISSUER, TELEGRAM_KEYS
+from src.service.telegram_service import TELEGRAM_ISSUER, TELEGRAM_KEYS, TelegramProfile
 from src.utils import confirmation
 
 API = "/api/v1"
 BOT = "123456:local-test-key"
 
 
-def telegram_data(user_id: int, age: int = 0) -> dict:
+def telegram_data(user_id: int, age: int = 0, **profile) -> dict:
     values = {
         "auth_date": str(int(time.time()) - age),
-        "user": json.dumps({"id": user_id, "first_name": "Иван"}),
+        "user": json.dumps({"id": user_id, "first_name": "Иван", **profile}),
     }
     data = "\n".join(f"{key}={value}" for key, value in sorted(values.items()))
     key = hmac.new(b"WebAppData", BOT.encode(), hashlib.sha256).digest()
@@ -512,6 +512,25 @@ class TravelTest(unittest.TestCase):
             self.call("POST", "/auth/register", 400, json={**body, "code": wrong})
         self.call("POST", "/auth/register", 400, json=body)
 
+    def test_telegram_profile_import(self):
+        data = telegram_data(4010, last_name="Петров", photo_url="https://t.me/i/userpic/test.jpg")
+        with patch("src.service.telegram_service.build_opener") as opener:
+            opener.return_value.open.return_value.__enter__.return_value.read.return_value = picture()
+            session = self.call("POST", "/auth/telegram", json=data)
+            self.use(session)
+            self.assertEqual(session["user"]["display_name"], "Иван Петров")
+            self.assertTrue(session["user"]["has_avatar"])
+            self.assertEqual(self.client.get(API + "/auth/me/avatar").status_code, 200)
+            self.call("PATCH", "/auth/me", json={"display_name": "Моё имя"})
+            again = self.call("POST", "/auth/telegram", json=data)
+            self.assertEqual(again["user"]["display_name"], "Моё имя")
+            opener.assert_called_once()
+            opener.return_value.open.side_effect = TimeoutError
+            missing = self.call("POST", "/auth/telegram", json=telegram_data(
+                4011, photo_url="https://t.me/i/userpic/missing.jpg"
+            ))
+            self.assertFalse(missing["user"]["has_avatar"])
+
     def test_link_mini_app_and_browser(self):
         session = self.register("link_user")
         valid = telegram_data(1001)
@@ -549,6 +568,15 @@ class TravelTest(unittest.TestCase):
             token = jwt.encode(claims, key, algorithm="RS256")
             browser = self.call("POST", "/auth/telegram", json={"id_token": token})
             self.assertEqual(login["user"], browser["user"])
+            profile_token = jwt.encode(
+                {**claims, "id": 4012, "name": "Анна Орлова", "picture": "https://t.me/i/userpic/a.jpg"},
+                key, algorithm="RS256",
+            )
+            with patch("src.service.telegram_service.build_opener") as opener:
+                opener.return_value.open.return_value.__enter__.return_value.read.return_value = picture()
+                profile = self.call("POST", "/auth/telegram", json={"id_token": profile_token})
+                self.assertEqual(profile["user"]["display_name"], "Анна Орлова")
+                self.assertTrue(profile["user"]["has_avatar"])
             token = jwt.encode({**claims, "aud": "different"}, key, algorithm="RS256")
             rejected = self.call("POST", "/auth/telegram", 401, json={"id_token": token})
             self.assertIn("Client ID", rejected["detail"])
@@ -570,7 +598,7 @@ class TravelTest(unittest.TestCase):
         with (
             patch("src.service.auth_service.TelegramService.exchange_code", return_value="token")
             as exchange,
-            patch("src.service.auth_service.TelegramService.verify", return_value=4003),
+            patch("src.service.auth_service.TelegramService.verify", return_value=TelegramProfile(4003)),
         ):
             for field in ("code", "oauth_code"):
                 with self.subTest(field=field):

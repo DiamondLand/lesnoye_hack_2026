@@ -23,7 +23,7 @@ from src.schema.auth_schema import (
     TelegramSchema,
 )
 from src.service.mail_service import MailService
-from src.service.telegram_service import TelegramService
+from src.service.telegram_service import TelegramProfile, TelegramService
 
 MAX_ACTIVE_SESSIONS = 20
 from src.utils.confirmation import (
@@ -96,14 +96,35 @@ async def _token_response(
     }
 
 
+async def _fill_telegram_profile(user: UserORM, profile: TelegramProfile) -> UserORM:
+    avatar = None
+    if not user.has_avatar and profile.photo_url:
+        try:
+            avatar = await asyncio.wait_for(asyncio.to_thread(profile.avatar), timeout=3)
+        except TimeoutError:
+            pass
+    # Recheck empty fields after downloading so a concurrent profile edit wins.
+    account = UserORM.filter(id=user.id, telegram_id=profile.id, is_deleted=False)
+    if profile.name and not user.display_name:
+        if await account.filter(display_name__isnull=True).update(display_name=profile.name):
+            user.display_name = profile.name
+    if avatar:
+        async with in_transaction():
+            now = datetime.now(UTC)
+            if await account.filter(avatar_updated_at__isnull=True).update(avatar_updated_at=now):
+                await AvatarORM.get_or_create(user=user, defaults={"image": avatar})
+                user.avatar_updated_at = now
+    return user
+
+
 class AuthService:
     @staticmethod
     async def register(schema: RegisterSchema, request: Request | None = None) -> dict:
         code = await check_confirmation_code(schema, "register")
-        telegram_id = None
+        profile = None
         password_hash = None
         if schema.telegram:
-            telegram_id = await asyncio.to_thread(TelegramService.verify, schema.telegram)
+            profile = await asyncio.to_thread(TelegramService.verify, schema.telegram)
         if schema.password:
             password_hash = await asyncio.to_thread(
                 hash_password, schema.password.get_secret_value()
@@ -114,11 +135,14 @@ class AuthService:
                 user = await UserORM.create(
                     email=schema.email,
                     password_hash=password_hash,
-                    telegram_id=telegram_id,
+                    telegram_id=profile.id if profile else None,
                 )
-                return await _token_response(user, request)
+                session = await _token_response(user, request)
         except IntegrityError as exc:
             raise HTTPException(409, "Почта или Telegram уже заняты") from exc
+        if profile:
+            await _fill_telegram_profile(user, profile)
+        return session
 
     @staticmethod
     async def login(schema: LoginSchema, request: Request | None = None) -> dict:
@@ -307,7 +331,8 @@ class AuthService:
 
     @staticmethod
     async def telegram(schema: TelegramSchema, request: Request | None = None) -> dict:
-        telegram_id = await asyncio.to_thread(TelegramService.verify, schema)
+        profile = await asyncio.to_thread(TelegramService.verify, schema)
+        telegram_id = profile.id
         user = await UserORM.get_or_none(telegram_id=telegram_id, is_deleted=False)
         if not user:
             try:
@@ -319,6 +344,7 @@ class AuthService:
                 user = await UserORM.get_or_none(telegram_id=telegram_id, is_deleted=False)
                 if not user:
                     raise HTTPException(409, "Не удалось создать Telegram-профиль")
+        await _fill_telegram_profile(user, profile)
         return await _token_response(user, request)
 
     @staticmethod
@@ -335,9 +361,10 @@ class AuthService:
 
     @staticmethod
     async def link_telegram(user: UserORM, schema: TelegramSchema) -> UserORM:
-        telegram_id = await asyncio.to_thread(TelegramService.verify, schema)
+        profile = await asyncio.to_thread(TelegramService.verify, schema)
+        telegram_id = profile.id
         if user.telegram_id == telegram_id:
-            return user
+            return await _fill_telegram_profile(user, profile)
         try:
             updated = await UserORM.filter(id=user.id, telegram_id__isnull=True).update(
                 telegram_id=telegram_id,
@@ -349,7 +376,7 @@ class AuthService:
         if not updated:
             raise HTTPException(409, "К профилю уже привязан Telegram")
         user.telegram_id = telegram_id
-        return user
+        return await _fill_telegram_profile(user, profile)
 
     @staticmethod
     async def logout(user: UserORM) -> None:
