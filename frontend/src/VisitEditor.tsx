@@ -41,7 +41,7 @@ export function VisitEditor({
     v?.photo_ids || (seed.photo ? [seed.photo.id] : []),
   );
   const drafts = useAll<Photo>('/photos?drafts=true', 100);
-  const { busy, error, run } = useAction();
+  const { busy, error, run, setError } = useAction();
   const upload = useAction();
   const notice = useNotice();
   const changed = () => {
@@ -220,8 +220,14 @@ export function VisitEditor({
           <>
             <PlaceSearch
               initial={place?.name}
-              onSelect={setPlace}
-              onInputChange={() => setPlace(null)}
+              onSelect={(next) => {
+                setPlace(next);
+                setError(null);
+              }}
+              onInputChange={() => {
+                setPlace(null);
+                setError(null);
+              }}
             />
             {place && (
               <p className="selected-place">

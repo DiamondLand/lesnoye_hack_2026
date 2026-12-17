@@ -2491,11 +2491,10 @@ summary {
   aspect-ratio: 1200/630;
   display: block;
   overflow: hidden;
-  touch-action: none;
+  touch-action: pan-y;
   color: var(--text);
 }
 .russia-map.is-zoomed {
-  touch-action: none;
   cursor: grab;
 }
 .russia-map.is-zoomed:active {
@@ -2525,6 +2524,7 @@ summary {
   stroke: var(--accent);
   stroke-width: 2px;
 }
+.map-gesture-hint { display: none; }
 .vector-map-controls {
   position: absolute;
   z-index: 5;
@@ -2781,6 +2781,14 @@ summary {
   align-items: center;
   gap: 12px;
   text-align: left;
+}
+.compare-cities button:disabled, .region-city:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.compare-cities button:disabled .text-button {
+  color: var(--muted);
+  cursor: default;
 }
 .compare-cities button > svg {
   color: var(--accent);
@@ -3766,6 +3774,45 @@ input:not([type='checkbox'], [type='file']):focus, select:focus, textarea:focus 
   box-shadow: 0 24px 60px -18px #0007;
 }
 .vector-map-controls { overflow: hidden; }
+@media (max-width: 760px), (pointer: coarse) {
+  .russia-map-wrap { display: flex; flex-direction: column; }
+  .russia-map-wrap .russia-map { min-height: 0; aspect-ratio: 1.65; }
+  .russia-map-wrap .vector-map-controls {
+    position: static;
+    order: 2;
+    display: flex;
+    align-items: center;
+    padding: 6px 8px;
+    border: 0;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--panel);
+    box-shadow: none;
+  }
+  .map-gesture-hint {
+    display: block;
+    flex: 1;
+    padding: 0 6px;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+  .vector-map-controls .icon-button {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    touch-action: manipulation;
+  }
+  .vector-map-controls .icon-button + .icon-button { border-top: 0; }
+  .map-hover, .map-orientation { display: none; }
+  .russia-map-wrap .map-place-popup {
+    position: relative;
+    inset: auto;
+    max-width: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}
 .map-hover { border-radius: 99px; border: 1px solid var(--hairline); }
 
 /* Карточки воспоминаний и поездок */

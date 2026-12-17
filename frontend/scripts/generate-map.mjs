@@ -137,8 +137,43 @@ function normalized(feature) {
   };
 }
 
+// GeoJSON splits Chukotka and Wrangel Island along ±180°. Join each
+// pair before simplification so the map only strokes the actual coastline.
+function joinAntimeridian(feature) {
+  if (feature.id !== 'RU-CHU') return feature;
+  const polygons = feature.geometry.coordinates;
+  const joined = [];
+  const pending = new Map();
+  for (const [outer, ...holes] of polygons) {
+    const ring = outer.slice(0, -1);
+    const start = ring.findIndex(([lon]) => Math.abs(lon) === 180);
+    if (start < 0) {
+      joined.push([outer, ...holes]);
+      continue;
+    }
+    const end = ring.findLastIndex(([lon]) => Math.abs(lon) === 180);
+    const coast = ring.slice(end).concat(ring.slice(0, start + 1));
+    // The source rounds the two sides of the cut slightly differently.
+    const key = [ring[start][1], ring[end][1]].sort((a, b) => a - b)
+      .map((lat) => lat.toFixed(2)).join('/');
+    const other = pending.get(key);
+    if (!other) {
+      pending.set(key, { coast, holes });
+      continue;
+    }
+    if (coast[0][1].toFixed(2) === other.coast[0][1].toFixed(2)) coast.reverse();
+    const outline = other.coast.concat(coast.slice(1, -1), [other.coast[0]]);
+    joined.push([outline.map(([lon, lat]) => [lon < 0 ? lon + 360 : lon, lat]),
+      ...other.holes, ...holes]);
+    pending.delete(key);
+  }
+  if (pending.size) throw new Error('Unmatched coastline at the antimeridian');
+  return { ...feature, geometry: { type: 'MultiPolygon', coordinates: joined } };
+}
+
 const source = JSON.parse(await readFile(SOURCE_URL, 'utf8'));
 const features = source.features
+  .map(joinAntimeridian)
   .map((feature) => simplifyFeature(feature, TOLERANCE))
   // Keep tiny territories even when simplification removes all their rings.
   .map((feature, index) => feature ?? source.features[index])

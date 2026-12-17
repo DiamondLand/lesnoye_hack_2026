@@ -63,6 +63,7 @@ class CatalogService:
         self.index = STRtree(geometries)
         self.codes = list(self.districts)
         self.local = {code: [] for code in self.codes}
+        self.city_regions: set[str] = set()
 
         with (DATA / "cities.csv").open(encoding="utf-8") as file:
             for row in csv.DictReader(file):
@@ -78,6 +79,8 @@ class CatalogService:
                 )
                 self.places[city_id] = city
                 self.local[city.region_code].append(city)
+                if _normalize(city.name) == _normalize(self.places[city.region_code].name):
+                    self.city_regions.add(city.region_code)
 
         with (DATA / "landmarks.csv").open(encoding="utf-8") as file:
             for row in csv.DictReader(file):
@@ -106,6 +109,8 @@ class CatalogService:
             for place in self.places.values()
             if (not kind or place.kind == kind)
             and (not region or place.region_code == region)
+            # В общем поиске отметка города открывает и одноимённый регион.
+            and not (term and not kind and place.kind == "region" and place.region_code in self.city_regions)
             and term in _normalize(place.name)
         ]
         places.sort(key=lambda place: (_normalize(place.name) != term, place.name))

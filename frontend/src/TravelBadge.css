@@ -1,0 +1,32 @@
+.travel-badge {
+  display: block;
+  width: 100%;
+  height: 100%;
+  flex: none;
+  color: var(--accent);
+}
+.locked .travel-badge { filter: grayscale(.88); }
+.achievement-card .badge-wrap {
+  width: min(100%, clamp(124px, 12vw, 174px));
+  height: auto;
+  aspect-ratio: 1;
+}
+.achievement-card .badge-state {
+  right: 0;
+  bottom: 0;
+  box-shadow: 0 0 0 3px var(--panel);
+}
+.mini-badges .travel-badge { width: min(100%, 96px); height: auto; margin: 0 auto 10px; }
+.hero-level > .travel-badge { width: 58px; height: 64px; }
+.progress-hero > .travel-badge { width: 120px; height: 120px; }
+.collection-art > .travel-badge { width: 124px; height: 124px; }
+.collection-card .collection-art {
+  background: repeating-radial-gradient(circle at 50% 50%, transparent 0 27px, color-mix(in srgb, var(--accent) 7%, transparent) 28px 29px), var(--input);
+}
+.achievement-card.panel { background: var(--panel); }
+.achievement-card.unlocked .badge-state { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.progress-hero.panel span, .hero-level strong { color: var(--accent); }
+@media (max-width: 600px) {
+  .mini-badges .travel-badge { width: min(100%, 80px); }
+  .progress-hero > .travel-badge { width: 76px; height: 76px; }
+}

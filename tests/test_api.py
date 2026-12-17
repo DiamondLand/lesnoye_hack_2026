@@ -777,6 +777,18 @@ class TravelTest(unittest.TestCase):
         self.assertEqual(failed.status_code, 503)
 
     def test_places_search_and_nearby(self):
+        for name in ("Москва", "Санкт-Петербург", "Севастополь"):
+            matches = self.call("GET", "/places", params={"q": name.lower()})
+            self.assertEqual([p["kind"] for p in matches if p["name"] == name], ["city"])
+        first = self.call("GET", "/places", params={"q": "моск", "limit": 1})
+        self.assertEqual(first[0]["kind"], "city")
+        region = self.call("GET", "/places", params={"q": "Москва", "kind": "region"})
+        self.assertEqual(region[0]["place_id"], "RU-MOW")
+        namesakes = self.call("GET", "/places", params={"q": "Киров"})
+        self.assertEqual(
+            {p["region_code"] for p in namesakes if p["name"] == "Киров"}, {"RU-KLU", "RU-KIR"}
+        )
+
         regions = self.call("GET", "/places", params={"kind": "region", "limit": 1})
         self.assertEqual(len(regions), 1)
         self.assertEqual(regions[0]["kind"], "region")
@@ -1475,6 +1487,30 @@ class TravelTest(unittest.TestCase):
         self.assertEqual(imported["trip_id"], other_trip["id"])
         self.assertEqual(imported["position"], 7)
         self.assertEqual(imported["photo_ids"], [other["id"]])
+
+    def test_city_and_landmarks_are_distinct_visits(self):
+        self.register("city_landmarks")
+        city = "city:7700000000000"
+        square = "landmark:red-square"
+
+        def mark(place_id, status=201):
+            return self.call("POST", "/visits", status, json={
+                "location": {"place_id": place_id}, "visited_on": "2025-03-09",
+            })
+
+        moscow = mark(city)
+        self.assertEqual(mark(square)["place_id"], square)
+        mark("landmark:moscow-kremlin")
+        self.assertIn("Красная площадь", mark(square, 409)["detail"])
+        self.assertIn("Москва", mark(city, 409)["detail"])
+        stats = self.call("GET", "/stats")
+        self.assertEqual((stats["cities"], stats["landmarks"]), (1, 2))
+        stamps = [s["place"]["place_id"] for s in self.call("GET", "/passport")]
+        self.assertEqual(stamps.count(city), 1)
+        self.assertEqual(stamps.count(square), 1)
+        self.call("PATCH", f"/visits/{moscow['id']}", json={
+            "location": {"place_id": city}, "memory": "Прогулка",
+        })
 
     def test_empty_progress_and_markers(self):
         self.register("progress_empty")
