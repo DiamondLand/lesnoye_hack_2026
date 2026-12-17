@@ -14,7 +14,8 @@ export function StampCelebration({ visit, onClose }: { visit: Visit; onClose: ()
     staleTime: Infinity,
   });
   const stamp =
-    result.data?.find((s) => s.place.place_id === (visit.city_id || visit.place_id)) ||
+    result.data?.find((s) => s.place.place_id === visit.place_id) ||
+    result.data?.find((s) => s.place.place_id === visit.city_id) ||
     result.data?.find((s) => s.place.place_id === visit.region_code);
   return (
     <Modal title="Посещение сохранено" onClose={onClose}>

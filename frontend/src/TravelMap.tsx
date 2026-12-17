@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { all, useApi, date, today } from './api';
 import type { MapData, Place, Region, Visit } from './types';
 import { Failure, Loading } from './ui';
+import regionMap from '../../src/data/regions-map.json';
 
 const WIDTH = 1200,
   HEIGHT = 630;
@@ -26,17 +27,8 @@ const regionAliases: Record<string, string> = {
 export function normalizeRegionCode(code: string): string {
   return regionAliases[code] || code;
 }
-interface RegionMapData {
-  width: number;
-  height: number;
-  projection: {
-    parallels: [number, number];
-    rotate: [number, number];
-    center: [number, number];
-    scale: number;
-    translate: [number, number];
-  };
-  regions: { id: string; d: string }[];
+function pair([x, y]: number[]): Point {
+  return [x, y];
 }
 export interface MapMarker extends Place {
   id?: number;
@@ -342,6 +334,7 @@ export function RussiaMap({
   markers = [],
   onRegion,
   onPlace,
+  canAddPlace,
   colors,
   route = false,
   routeLine = true,
@@ -351,12 +344,12 @@ export function RussiaMap({
   markers?: MapMarker[];
   onRegion?: (code: string) => void;
   onPlace?: (place: Place) => void;
+  canAddPlace?: (place: Place) => boolean;
   colors?: Record<string, string>;
   route?: boolean;
   routeLine?: boolean;
   label?: string;
 }) {
-  const geo = useApi<RegionMapData>('/regions.map.json');
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [hover, setHover] = useState('');
@@ -381,7 +374,17 @@ export function RussiaMap({
   const drag = useRef<{ x: number; y: number; px: number; py: number; moved: boolean } | null>(
     null,
   );
-  const pointers = useRef(new Map<number, Point>());
+  const mapRef = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    // React's touch listeners are passive. Reserve only multi-touch for the map.
+    function reservePinch(event: TouchEvent) {
+      if (event.touches.length >= 2 && event.cancelable) event.preventDefault();
+    }
+    map.addEventListener('touchstart', reservePinch, { passive: false });
+    return () => map.removeEventListener('touchstart', reservePinch);
+  }, []);
   const pinch = useRef<{
     distance: number;
     midpoint: Point;
@@ -390,18 +393,17 @@ export function RussiaMap({
   } | null>(null);
   const suppressTap = useRef(false);
   const generated = useMemo(() => {
-    if (!geo.data) return null;
-    const source = geo.data.projection;
+    const source = regionMap.projection;
     const projection = geoConicConformal()
-      .parallels(source.parallels)
-      .rotate(source.rotate)
-      .center(source.center)
+      .parallels(pair(source.parallels))
+      .rotate(pair(source.rotate))
+      .center(pair(source.center))
       .scale(source.scale)
-      .translate(source.translate);
-    return { projection, features: geo.data.regions };
-  }, [geo.data]);
+      .translate(pair(source.translate));
+    return { projection, features: regionMap.regions };
+  }, []);
   const routeMask = useMemo(
-    () => (generated && route && routeLine !== false ? buildRouteMask(generated.features) : null),
+    () => (route && routeLine !== false ? buildRouteMask(generated.features) : null),
     [generated, route, routeLine],
   );
   const names = useMemo(
@@ -409,25 +411,24 @@ export function RussiaMap({
     [regions],
   );
   const routePath = useMemo(() => {
-    if (!route || routeLine === false || !generated) return null;
+    if (!route || routeLine === false) return null;
     const points = markers
       .map((p) => generated.projection([p.longitude, p.latitude]))
       .filter((point): point is Point => point !== null);
     return buildRoutePath(points, routeMask) || null;
   }, [generated, markers, route, routeLine, routeMask]);
-  if (geo.isPending) return <Loading />;
-  if (geo.error) return <Failure error={geo.error} retry={() => void geo.refetch()} />;
   const routeStops =
     route && !routeLine
       ? markers.map((place, index) => ({
           place,
           index,
-          point: generated!.projection([place.longitude, place.latitude]),
+          point: generated.projection([place.longitude, place.latitude]),
         }))
       : [];
   function changeZoom(next: number) {
-    setZoom(Math.min(6, Math.max(1, next)));
-    if (next <= 1) setPan({ x: 0, y: 0 });
+    const scale = Math.min(6, Math.max(1, next));
+    setZoom(scale);
+    setPan(clampPan((pan.x * scale) / zoom, (pan.y * scale) / zoom, scale));
   }
   function clampPan(x: number, y: number, scale: number) {
     return {
@@ -435,21 +436,17 @@ export function RussiaMap({
       y: Math.max((-HEIGHT * (scale - 1)) / 2, Math.min((HEIGHT * (scale - 1)) / 2, y)),
     };
   }
-  function startPinch() {
-    const [first, second] = [...pointers.current.values()];
-    if (!first || !second) return;
-    pinch.current = {
-      distance: Math.hypot(second[0] - first[0], second[1] - first[1]),
-      midpoint: [(first[0] + second[0]) / 2, (first[1] + second[1]) / 2],
-      zoom,
-      pan: [pan.x, pan.y],
+  function fingers(touches: React.TouchList) {
+    const [a, b] = [touches[0], touches[1]];
+    return {
+      distance: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+      midpoint: [(a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2] as Point,
     };
-    drag.current = null;
-    suppressTap.current = true;
   }
   return (
     <div className="russia-map-wrap">
       <div className="vector-map-controls">
+        <span className="map-gesture-hint">Двигайте и масштабируйте карту двумя пальцами</span>
         <button
           className="icon-button"
           aria-label="Приблизить карту"
@@ -482,52 +479,55 @@ export function RussiaMap({
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
         aria-label={label}
         role="group"
-        onPointerDown={(e) => {
-          if (e.pointerType === 'touch') {
-            if (!pointers.current.size) suppressTap.current = false;
-            pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
-            if (pointers.current.size === 2) {
-              for (const id of pointers.current.keys()) e.currentTarget.setPointerCapture(id);
-              startPinch();
-            } else if (pointers.current.size === 1 && zoom > 1)
-              drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
+        ref={mapRef}
+        onTouchStart={(e) => {
+          if (e.touches.length === 1) suppressTap.current = false;
+          if (e.touches.length !== 2) {
+            pinch.current = null;
             return;
           }
+          suppressTap.current = true;
+          setActiveKey(null);
+          pinch.current = { ...fingers(e.touches), zoom, pan: [pan.x, pan.y] };
+        }}
+        onTouchMove={(e) => {
+          const initial = pinch.current;
+          if (!initial || e.touches.length !== 2) return;
+          const { distance, midpoint } = fingers(e.touches);
+          const rect = e.currentTarget.getBoundingClientRect();
+          const ratio = Math.max(WIDTH / rect.width, HEIGHT / rect.height);
+          const next = Math.min(
+            6,
+            Math.max(1, (initial.zoom * distance) / Math.max(1, initial.distance)),
+          );
+          const scale = next / initial.zoom;
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          setZoom(next);
+          setPan(
+            clampPan(
+              initial.pan[0] * scale +
+                (midpoint[0] - cx - (initial.midpoint[0] - cx) * scale) * ratio,
+              initial.pan[1] * scale +
+                (midpoint[1] - cy - (initial.midpoint[1] - cy) * scale) * ratio,
+              next,
+            ),
+          );
+        }}
+        onTouchEnd={() => {
+          pinch.current = null;
+        }}
+        onTouchCancel={() => {
+          pinch.current = null;
+        }}
+        onPointerDown={(e) => {
+          if (e.pointerType === 'touch') return;
           suppressTap.current = false;
           if (zoom > 1)
             drag.current = { x: e.clientX, y: e.clientY, px: pan.x, py: pan.y, moved: false };
         }}
         onPointerMove={(e) => {
-          if (e.pointerType === 'touch' && pointers.current.has(e.pointerId)) {
-            pointers.current.set(e.pointerId, [e.clientX, e.clientY]);
-            if (pointers.current.size >= 2 && pinch.current) {
-              const [first, second] = [...pointers.current.values()];
-              const initial = pinch.current;
-              const distance = Math.hypot(second[0] - first[0], second[1] - first[1]);
-              const midpoint: Point = [(first[0] + second[0]) / 2, (first[1] + second[1]) / 2];
-              const rect = e.currentTarget.getBoundingClientRect();
-              const ratio = WIDTH / rect.width;
-              const center: Point = [rect.left + rect.width / 2, rect.top + rect.height / 2];
-              const nextZoom = Math.min(
-                6,
-                Math.max(1, (initial.zoom * distance) / Math.max(1, initial.distance)),
-              );
-              const scale = nextZoom / initial.zoom;
-              const nextPan = clampPan(
-                initial.pan[0] * scale +
-                  (midpoint[0] - initial.midpoint[0]) * ratio +
-                  (initial.midpoint[0] - center[0]) * ratio * (1 - scale),
-                initial.pan[1] * scale +
-                  (midpoint[1] - initial.midpoint[1]) * ratio +
-                  (initial.midpoint[1] - center[1]) * ratio * (1 - scale),
-                nextZoom,
-              );
-              setZoom(nextZoom);
-              setPan(nextPan);
-              return;
-            }
-          }
-          if (!drag.current) return;
+          if (!drag.current || e.pointerType === 'touch') return;
           const ratio = WIDTH / e.currentTarget.getBoundingClientRect().width;
           const dx = e.clientX - drag.current.x,
             dy = e.clientY - drag.current.y;
@@ -538,27 +538,14 @@ export function RussiaMap({
           }
           setPan(clampPan(drag.current.px + dx * ratio, drag.current.py + dy * ratio, zoom));
         }}
-        onPointerUp={(e) => {
-          if (e.pointerType === 'touch') {
-            pointers.current.delete(e.pointerId);
-            pinch.current = null;
-            if (pointers.current.size === 1) {
-              const [x, y] = pointers.current.values().next().value as Point;
-              drag.current = zoom > 1 ? { x, y, px: pan.x, py: pan.y, moved: true } : null;
-            }
-          }
-          if (!pointers.current.size)
-            setTimeout(() => {
-              drag.current = null;
-            }, 0);
+        onPointerUp={() => {
+          drag.current = null;
         }}
-        onPointerCancel={(e) => {
-          pointers.current.delete(e.pointerId);
-          pinch.current = null;
+        onPointerCancel={() => {
           drag.current = null;
         }}
         onClickCapture={(e) => {
-          if (suppressTap.current) {
+          if (suppressTap.current && e.detail !== 0) {
             e.preventDefault();
             e.stopPropagation();
           }
@@ -578,7 +565,7 @@ export function RussiaMap({
           <g
             transform={`translate(${WIDTH / 2 + pan.x} ${HEIGHT / 2 + pan.y}) scale(${zoom}) translate(${-WIDTH / 2} ${-HEIGHT / 2})`}
           >
-            {generated?.features.map((f) => {
+            {generated.features.map((f) => {
               const regionId = normalizeRegionCode(f.id);
               const regionName = names.get(regionId) || regionId;
               return (
@@ -675,7 +662,7 @@ export function RussiaMap({
               );
             })}
             {[...visibleMarkers].map(([key, p], index) => {
-              const xy = generated!.projection([p.longitude, p.latitude]);
+              const xy = generated.projection([p.longitude, p.latitude]);
               if (!xy) return null;
               return (
                 <g
@@ -742,17 +729,20 @@ export function RussiaMap({
           </button>
           <strong>{active.name}</strong>
           {active.visited_on && <small>{date(active.visited_on)}</small>}
-          {onPlace && (
-            <button
-              className="text-button"
-              onClick={() => {
-                onPlace(active);
-                setActiveKey(null);
-              }}
-            >
-              {route ? 'Добавить в маршрут' : 'Добавить посещение'}
-            </button>
-          )}
+          {onPlace &&
+            (canAddPlace && !canAddPlace(active) ? (
+              <span className="muted">В дневнике</span>
+            ) : (
+              <button
+                className="text-button"
+                onClick={() => {
+                  onPlace(active);
+                  setActiveKey(null);
+                }}
+              >
+                {route ? 'Добавить в маршрут' : 'Добавить посещение'}
+              </button>
+            ))}
         </div>
       )}
       <div className="map-orientation" aria-hidden="true">
@@ -872,7 +862,7 @@ export function TravelMap({
         }
         colors={colors}
         onRegion={setSelected}
-        onPlace={onAdd}
+        onPlace={routePlanning ? onAdd : undefined}
         route={routePlanning}
         routeLine={routeLine}
       />
@@ -940,6 +930,7 @@ export function TravelMap({
                     <button
                       key={p.place_id}
                       className={`region-city ${visitedCities.has(p.place_id) ? 'is-visited' : ''}`}
+                      disabled={visitedCities.has(p.place_id)}
                       onClick={() => onAdd(p)}
                     >
                       <MapPin size={16} />
@@ -964,6 +955,7 @@ export function TravelMap({
                     <button
                       key={p.place_id}
                       className={`region-city ${visitedLandmarks.has(p.place_id) ? 'is-visited' : ''}`}
+                      disabled={visitedLandmarks.has(p.place_id)}
                       onClick={() => onAdd(p)}
                     >
                       <MapPin size={16} />

@@ -4,27 +4,12 @@ import { date, refresh, send, useApi } from './api';
 import type { Achievement, Collection } from './types';
 import type { AddVisit } from './Journal';
 import { Empty, Failure, Loading, Progress, useAction } from './ui';
-export const badge: Record<string, string> = {
-  first: 'achievement-first-v2',
-  cities: 'achievement-cities-v2',
-  regions: 'achievement-regions-v2',
-  landmarks: 'achievement-landmarks-v2',
-  districts: 'achievement-districts-v2',
-  collection: 'achievement-collection-v2',
-  country: 'achievement-country-v2',
-};
+import { TravelBadge } from './TravelBadge';
 export function AchievementCard({ a }: { a: Achievement }) {
   return (
     <article className={`achievement-card panel ${a.unlocked ? 'unlocked' : 'locked'}`}>
       <div className="badge-wrap">
-        <img
-          src={`/assets/${badge[a.key] || 'achievement-landmarks-v2'}.webp`}
-          alt=""
-          width={512}
-          height={512}
-          loading="lazy"
-          decoding="async"
-        />
+        <TravelBadge kind={a.key} />
         {a.unlocked ? (
           <span className="badge-state">
             <Check size={14} />
@@ -58,13 +43,7 @@ export function Achievements() {
   return (
     <>
       <div className="progress-hero panel">
-        <img
-          src="/assets/premium-compass-v2.webp"
-          alt=""
-          width={512}
-          height={512}
-          decoding="async"
-        />
+        <TravelBadge kind="compass" />
         <div>
           <h2>Каждое открытие имеет значение</h2>
           <p>Ваши путешествия превращаются в достижения</p>
@@ -135,13 +114,8 @@ export function Collections({ onAdd }: { onAdd: AddVisit }) {
         {result.data.map((c, i) => (
           <article className="panel collection-card" key={c.key}>
             <div className={`collection-art collection-art-${i % 3}`}>
-              <img
-                src={`/assets/${['achievement-collection-v2', 'achievement-country-v2', 'achievement-regions-v2', 'achievement-landmarks-v2', 'achievement-districts-v2'][i % 5]}.webp`}
-                alt=""
-                width={512}
-                height={512}
-                loading="lazy"
-                decoding="async"
+              <TravelBadge
+                kind={['collection', 'country', 'regions', 'landmarks', 'districts'][i % 5]}
               />
               {c.completed && (
                 <span className="chip">

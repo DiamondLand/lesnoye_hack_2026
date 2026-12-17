@@ -206,7 +206,7 @@ class VisitService:
             )
             if visit.planned and "trip_id" in values and values["trip_id"] is None:
                 raise HTTPException(422, "Место маршрута должно оставаться в поездке")
-            if schema.location:
+            if location_changed:
                 await _ensure_unique_place(
                     user_id,
                     values,

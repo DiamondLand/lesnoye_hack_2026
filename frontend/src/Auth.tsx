@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, MapPin, Eye, EyeOff } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { send, setToken, queryClient, statusText, useApi } from './api';
 import type { Session } from './types';
 import { Failure, useAction } from './ui';
@@ -85,13 +85,10 @@ export function Auth({ onLogin }: { onLogin: () => void }) {
           ))}
         </svg>
         <div className="auth-story-copy">
-          <span className="story-tag">
-            <MapPin size={16} /> Места остаются с нами
-          </span>
           <h1>
-            Вся страна
+            Вся страна —
             <br />
-            Твоя история
+            твоя история
           </h1>
           <p>
             Соберите места, в которых побывали,

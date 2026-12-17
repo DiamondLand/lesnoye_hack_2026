@@ -51,6 +51,7 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
   });
   const map = useApi<MapData>('/map');
   const data = result.data;
+  const newCities = new Set(data?.only_friend.map((city) => city.place_id));
   const colors: Record<string, string> = {};
   if (data) {
     const mine = new Set(data.me.visited_region_codes),
@@ -207,6 +208,7 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
                     ? data.friend.cities
                     : [...data.me.cities, ...data.friend.cities]
               }
+              canAddPlace={(p) => newCities.has(p.place_id)}
               onPlace={(p) => onAdd({ place: p })}
             />
             <div className="map-footer">
@@ -241,13 +243,24 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
           </div>
           <div className="compare-cities">
             {data[filter].map((p) => (
-              <button key={p.place_id} className="panel" onClick={() => onAdd({ place: p })}>
+              <button
+                key={p.place_id}
+                className="panel"
+                disabled={!newCities.has(p.place_id)}
+                onClick={() => onAdd({ place: p })}
+              >
                 <MapPin size={20} />
                 <span>
                   <strong>{p.name}</strong>
                   <small>{p.region_code}</small>
                 </span>
-                <span className="text-button">Уже были здесь?</span>
+                {newCities.has(p.place_id) ? (
+                  <span className="text-button">Уже были здесь?</span>
+                ) : (
+                  <span className="text-button">
+                    <Check size={15} />В дневнике
+                  </span>
+                )}
               </button>
             ))}
           </div>

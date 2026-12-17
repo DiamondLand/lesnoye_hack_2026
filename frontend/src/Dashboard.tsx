@@ -6,7 +6,7 @@ import type { Achievement, Photo, Stats, Visit } from './types';
 import type { AddVisit } from './Journal';
 import { VisitCard, VisitDetails } from './Journal';
 import { TravelMap } from './TravelMap';
-import { badge } from './ProgressPages';
+import { TravelBadge } from './TravelBadge';
 import { CountUp, Empty, Failure, Loading, Progress } from './ui';
 import { PlaceSearch } from './PlaceSearch';
 export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
@@ -28,7 +28,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
             <span>% России</span>
           </p>
           <div className="hero-level">
-            <img src="/assets/premium-crest-v2.webp" alt="" width={512} height={512} />
+            <TravelBadge kind="crest" />
             <div>
               <strong>{s.level}</strong>
               <Progress value={s.regions} total={s.next_level_regions || s.total_regions} />
@@ -88,14 +88,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
                 .slice(0, 4)
                 .map((a) => (
                   <Link to="/progress" className={a.unlocked ? '' : 'locked'} key={a.key}>
-                    <img
-                      src={`/assets/${badge[a.key]}.webp`}
-                      alt=""
-                      width={512}
-                      height={512}
-                      loading="lazy"
-                      decoding="async"
-                    />
+                    <TravelBadge kind={a.key} />
                     <strong>{a.name}</strong>
                     <small>{a.unlocked ? 'Получено' : `${a.current} / ${a.target}`}</small>
                   </Link>
