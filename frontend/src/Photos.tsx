@@ -86,7 +86,7 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
             drafts ? 'Все фотографии нашли свою локацию' : 'Воспоминания начинаются с одного кадра'
           }
         >
-          Загрузите снимки из поездки — если в них есть координаты, мы предложим локацию
+          Загрузите снимки из поездки. Если в них есть координаты, мы предложим локацию
         </Empty>
       )}
       {selected && (
@@ -106,7 +106,7 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
             </p>
             {!selected.visit_id && (
               <p className="muted">
-                Проверьте локацию и дату перед сохранением — исходные GPS-данные могут отсутствовать
+                Проверьте локацию и дату перед сохранением. Исходные GPS-данные могут отсутствовать
               </p>
             )}
             {action.error && <Failure error={action.error} />}
@@ -116,7 +116,7 @@ export function Photos({ onAdd }: { onAdd: AddVisit }) {
                 onClick={() => {
                   const visit = visits.data?.find((v) => v.id === selected.visit_id);
                   if (selected.visit_id && !visit) {
-                    action.setError(new Error('Запись ещё загружается — повторите попытку'));
+                    action.setError(new Error('Запись ещё загружается. Повторите попытку'));
                     return;
                   }
                   setSelected(null);

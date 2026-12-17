@@ -20,9 +20,9 @@ _cache: OrderedDict[str, tuple[float, dict]] = OrderedDict()
 _lock = threading.Lock()
 _last_request = 0.0
 FERRY_CORRIDORS = (
-    ((28.289, 59.668), (19.904, 54.642), "Усть-Луга — Балтийск"),
-    ((36.716, 45.350), (35.354, 45.352), "Кавказ — Керчь"),
-    ((132.075, 43.106), (131.889, 43.115), "Владивосток — Русский"),
+    ((28.289, 59.668), (19.904, 54.642), "Усть-Луга ↔ Балтийск"),
+    ((36.716, 45.350), (35.354, 45.352), "Кавказ ↔ Керчь"),
+    ((132.075, 43.106), (131.889, 43.115), "Владивосток ↔ Русский"),
 )
 KERCH_BRIDGE_APPROACHES = ((36.716, 45.350), (35.354, 45.352))
 
@@ -164,7 +164,7 @@ class RoutingService:
             if data.get("code") == "NoRoute":
                 result.mode = "plane"
                 result.status = "suggested"
-                result.message = "Сквозной автомобильный путь не найден. Предложен перелёт — проверьте аэропорты и рейсы. Можно выбрать водный транспорт."
+                result.message = "Сквозной автомобильный путь не найден. Для перелёта проверьте аэропорты и рейсы. Можно выбрать водный транспорт."
                 result.distance_m = direct_distance(start, end)
                 result.sections = [RouteSectionSchema(mode="plane", coordinates=[start, end])]
                 return result

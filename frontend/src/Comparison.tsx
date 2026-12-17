@@ -99,7 +99,7 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
                   .then(() => notice('ID скопирован'))
                   .catch(() =>
                     setCopyError(
-                      new Error('Не удалось скопировать ID — выделите его и скопируйте вручную'),
+                      new Error('Не удалось скопировать ID. Выделите его и скопируйте вручную'),
                     ),
                   );
               }}
@@ -174,7 +174,7 @@ export function Comparison({ user, onAdd }: { user: User; onAdd: AddVisit }) {
               ? 'Вы открыли одинаковое количество городов'
               : data.winner === 'me'
                 ? `Вы посетили на ${data.difference} городов больше`
-                : `У друга на ${data.difference} городов больше — впереди новые открытия!`}
+                : `У друга на ${data.difference} городов больше`}
           </p>
           <section className="panel map-panel">
             <div className="map-toolbar">

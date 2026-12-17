@@ -64,7 +64,7 @@ function NearbyStops({
   if (!nearby.length)
     return (
       <div className="route-suggestions muted">
-        На участке {from.name} — {to.name} пока нет предложений для остановки
+        На участке {from.name} → {to.name} пока нет предложений для остановки
       </div>
     );
   return (
@@ -72,7 +72,7 @@ function NearbyStops({
       <summary>
         Куда заехать между {from.name} и {to.name} <span>{nearby.length} городов</span>
       </summary>
-      <p>Это города рядом с маршрутом — возможность проезда нужно проверить отдельно</p>
+      <p>Перед поездкой проверьте, можно ли заехать в эти города по пути</p>
       <div className="route-suggestion-list">
         {nearby.map(({ city }) => (
           <div key={city.place_id}>
@@ -498,14 +498,14 @@ export function Trips() {
         </div>
       ) : (
         <Empty
-          title={q ? 'Путешествие не найдено' : 'Следующий маршрут — за вами'}
+          title={q ? 'Путешествие не найдено' : 'Куда отправимся дальше?'}
           action={
             <button className="button primary" onClick={() => setCreate(true)}>
               Создать путешествие
             </button>
           }
         >
-          Выходные за городом или большая поездка через всю страну — соберите маршрут целиком
+          Спланируйте выходные за городом или поездку через всю страну
         </Empty>
       )}
       {create && (
@@ -587,7 +587,7 @@ export function TripPage({ onAdd }: { onAdd: AddVisit }) {
       <div className="section-heading">
         <div>
           <h2>Маршрут путешествия</h2>
-          <p>Точки идут по порядку — между соседними городами можно продолжить путь</p>
+          <p>Между соседними точками маршрута можно добавить остановки</p>
         </div>
         <span className="muted">{visits.length} локаций</span>
       </div>

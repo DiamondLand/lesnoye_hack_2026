@@ -152,7 +152,7 @@ class PhotoService:
     async def upload(user_id: int, file: UploadFile) -> dict:
         data = await file.read(MAX_BYTES + 1)
         if len(data) > MAX_BYTES:
-            raise HTTPException(413, "Максимальный размер файла — 12 МБ")
+            raise HTTPException(413, "Можно загрузить файл размером до 12 МБ")
         values = await asyncio.to_thread(_prepare_image, data)
         photo = await PhotoORM.create(user_id=user_id, **values)
         return _serialize_photo({field: getattr(photo, field) for field in PHOTO_FIELDS})

@@ -119,7 +119,7 @@ export function Profile({
               await navigator.clipboard.writeText(String(user.id));
               notice('ID скопирован');
             } catch {
-              notice('Не удалось скопировать ваш ID — ' + user.id);
+              notice(`Не удалось скопировать ID ${user.id}`);
             }
           }}
         >
@@ -372,7 +372,7 @@ export function Profile({
               </div>
               {!user.telegram_id && getTelegramMiniAppData() && (
                 <p className="muted telegram-mini-hint">
-                  Вы открыли приложение внутри Telegram — кнопка использует защищённые данные Mini
+                  Для привязки Telegram используем защищённые данные Mini
                   App
                 </p>
               )}
@@ -550,7 +550,7 @@ function SecurityModal({
       >
         <p className="muted">
           {kind === 'delete'
-            ? 'Это действие нельзя отменить — сначала можно скачать данные в профиле'
+            ? 'Удаление нельзя отменить. Перед удалением можно скачать данные в профиле'
             : `Для подтверждения отправим код ${kind === 'email' ? 'на новый адрес' : `на ${user.email}`}`}
         </p>
         {kind === 'email' && (

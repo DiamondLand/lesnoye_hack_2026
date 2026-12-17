@@ -2006,6 +2006,35 @@ class TravelTest(unittest.TestCase):
             {"unlocked": 2, "total": 7, "unseen": 0},
         )
 
+    def test_mailing_only_to_current_subscribers(self):
+        from telegram_bot import Mailing, deliver_mailing, subscribers
+
+        async def audience():
+            return await subscribers().values_list("id", "email")
+
+        self.register("mail_default")
+        self.call("GET", "/settings")
+        subscriber = self.register("mail_yes")
+        self.call("PATCH", "/settings", json={"email_notifications": True})
+        self.call("PATCH", "/settings", json={"map_theme": "dark"})
+        tg = self.call("POST", "/auth/telegram", json=telegram_data(50001))
+        self.use(tg)
+        self.call("PATCH", "/settings", json={"email_notifications": True})
+        self.register("mail_unsubscribe")
+        self.call("PATCH", "/settings", json={"email_notifications": True})
+        recipients = self.client.portal.call(audience)
+        self.assertEqual({email for _, email in recipients}, {
+            "mail_yes@example.org", "mail_unsubscribe@example.org",
+        })
+        self.call("PATCH", "/settings", json={"email_notifications": False})
+        draft = Mailing("test", 0, "Новости", "Привет", recipients)
+        with patch("telegram_bot.MailService.send_notice") as send:
+            self.assertEqual(self.client.portal.call(deliver_mailing, draft), (1, 1, 0))
+            send.assert_called_once()
+            self.assertEqual(send.call_args.args[0], subscriber["user"]["email"])
+            send.side_effect = OSError()
+            self.assertEqual(self.client.portal.call(deliver_mailing, draft), (0, 1, 1))
+
     def test_settings_summary_and_export(self):
         self.register("settings_user")
         settings = self.call("GET", "/settings")
@@ -2014,7 +2043,7 @@ class TravelTest(unittest.TestCase):
             {
                 "language": "ru",
                 "map_theme": "system",
-                "email_notifications": True,
+                "email_notifications": False,
                 "private_profile": False,
             },
         )

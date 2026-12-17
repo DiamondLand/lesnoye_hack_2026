@@ -102,12 +102,12 @@ def _browser(id_token: str) -> dict:
     except jwt.InvalidIssuerError as exc:
         raise HTTPException(401, "Недопустимый издатель токена Telegram") from exc
     except jwt.ExpiredSignatureError as exc:
-        raise HTTPException(401, "Срок действия входа через Telegram истёк — повторите вход") from exc
+        raise HTTPException(401, "Срок действия входа через Telegram истёк. Повторите вход") from exc
     except jwt.InvalidSignatureError as exc:
         raise HTTPException(401, "Подпись Telegram не прошла проверку") from exc
     profile_id = claims.get("id")
     if profile_id is None:
-        raise HTTPException(401, "Telegram не передал ID профиля — проверьте область profile")
+        raise HTTPException(401, "Telegram не передал ID профиля. Проверьте область profile")
     return {**claims, "id": int(profile_id)}
 
 
@@ -155,13 +155,13 @@ class TelegramService:
             logger.warning("Telegram OAuth token exchange failed: HTTP %s, %s", exc.code, reason)
             explanations = {
                 "invalid_client": "Проверьте Telegram Client ID и Client Secret на сервере",
-                "invalid_grant": "Код Telegram устарел или адрес возврата не совпадает — повторите вход",
-                "invalid_request": "Telegram отклонил параметры авторизации — повторите вход",
+                "invalid_grant": "Код Telegram устарел или адрес возврата не совпадает. Повторите вход",
+                "invalid_request": "Telegram отклонил параметры авторизации. Повторите вход",
             }
             raise HTTPException(401, explanations.get(reason, "Telegram отклонил авторизацию")) from exc
         except (URLError, TimeoutError) as exc:
             logger.warning("Telegram OAuth token exchange unavailable: %s", type(exc).__name__)
-            raise HTTPException(503, "Не удалось связаться с Telegram — повторите вход") from exc
+            raise HTTPException(503, "Не удалось связаться с Telegram. Повторите вход") from exc
         except ValueError as exc:
             raise HTTPException(502, "Telegram вернул некорректный ответ") from exc
         id_token = result.get("id_token")
@@ -196,11 +196,11 @@ class TelegramService:
             logger.warning("Telegram %s payload is not valid UTF-8", source)
             raise HTTPException(
                 401,
-                f"Telegram передал повреждённые данные {source} — откройте вход заново",
+                f"Telegram передал повреждённые данные {source}. Откройте вход заново",
             ) from exc
         except (ValueError, KeyError, TypeError, jwt.PyJWTError) as exc:
             logger.warning("Telegram %s validation failed: %s", source, type(exc).__name__)
             raise HTTPException(
                 401,
-                f"Недействительные данные {source} — повторите вход",
+                f"Недействительные данные {source}. Повторите вход",
             ) from exc

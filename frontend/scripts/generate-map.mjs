@@ -226,7 +226,7 @@ console.log(
 
 // Decorative overview generated from the same geographic source as the live map.
 // No visited regions or personal data are embedded in this illustration.
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="Россия"><title>Россия — границы Natural Earth, public domain</title><g fill="#375e66" stroke="#102e35" stroke-width="1">${regions.map((region) => `<path d="${region.d}"/>`).join('')}</g></svg>`;
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" role="img" aria-label="Россия"><title>Россия (границы Natural Earth, public domain)</title><g fill="#375e66" stroke="#102e35" stroke-width="1">${regions.map((region) => `<path d="${region.d}"/>`).join('')}</g></svg>`;
 await writeFile(OUTLINE_URL, svg);
 console.log(
   `Generated Russia SVG: ${regions.length} regions, ${(svg.length / 1024).toFixed(0)} KB.`,

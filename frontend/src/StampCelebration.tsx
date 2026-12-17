@@ -25,7 +25,7 @@ export function StampCelebration({ visit, onClose }: { visit: Visit; onClose: ()
         ) : (
           <div className="passport-celebration-loading" role="status">
             <Check size={36} />
-            <p>{visit.name} — в вашей истории</p>
+            <p>{visit.name} теперь в вашей истории</p>
             {result.isPending ? (
               <span>Открываем паспорт…</span>
             ) : (

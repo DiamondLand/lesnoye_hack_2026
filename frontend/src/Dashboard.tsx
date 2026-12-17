@@ -64,7 +64,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
               <Camera size={18} />
               фотографий
             </dt>
-            <dd>{photos.data ? <CountUp value={photos.data.length} /> : '—'}</dd>
+            <dd>{photos.data ? <CountUp value={photos.data.length} /> : '…'}</dd>
           </div>
         </dl>
       </section>
@@ -107,7 +107,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
       </div>
       <section className="quick-search panel">
         <div>
-          <h2>У каждой локации — своя история</h2>
+          <h2>У каждой локации своя история</h2>
           <p>Найдите город или локацию и добавьте её на карту</p>
         </div>
         <PlaceSearch label="Поиск по России" onSelect={(place) => onAdd({ place })} />
@@ -146,7 +146,7 @@ export function Dashboard({ onAdd }: { onAdd: AddVisit }) {
         >
           Вспомните поездку, которую хочется сохранить
           <br />
-          Дальнее путешествие или прогулка по соседнему городу — всё считается
+          Отметьте дальнюю поездку или прогулку по соседнему городу
         </Empty>
       )}
       {selectedVisit && (

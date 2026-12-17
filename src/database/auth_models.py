@@ -41,7 +41,8 @@ class UserSettingsORM(BaseORM):
     user = fields.OneToOneField("models.UserORM", related_name="settings")
     language: str = fields.CharField(max_length=8, default="ru")
     map_theme: str = fields.CharField(max_length=16, default="system")
-    email_notifications: bool = fields.BooleanField(default=True)
+    email_notifications: bool = fields.BooleanField(default=False)
+    email_opted_in_at: datetime | None = fields.DatetimeField(null=True)
     private_profile: bool = fields.BooleanField(default=False)
 
     class Meta:

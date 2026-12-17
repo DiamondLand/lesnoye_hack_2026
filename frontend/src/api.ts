@@ -41,7 +41,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     response = await fetch(`/api/v1${path}`, { ...options, headers });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
-    throw new ApiError('Нет связи с сервером — проверьте подключение и повторите попытку', 0);
+    throw new ApiError('Нет связи с сервером, проверьте подключение и повторите попытку', 0);
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
@@ -54,7 +54,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
         ? data.detail
         : Array.isArray(data.detail)
           ? data.detail.map((e: { msg: string }) => e.msg.replace('Value error, ', '')).join(' · ')
-          : 'Не удалось выполнить действие — повторите попытку';
+          : 'Не удалось выполнить действие. Повторите попытку';
     throw new ApiError(message, response.status);
   }
   if (response.status === 204) return undefined as T;

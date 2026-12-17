@@ -192,7 +192,7 @@ class AuthService:
                 result = await _token_response(user, request)
             await _send_notice(
                 user.email,
-                f"Пароль изменён — {config.APP_TITLE}",
+                f"Пароль изменён | {config.APP_TITLE}",
                 "Пароль от вашего аккаунта изменён. Если это были не вы, срочно свяжитесь с поддержкой.",
             )
             return result
@@ -233,7 +233,7 @@ class AuthService:
             email = current.email
         await _send_notice(
             email,
-            f"Пароль изменён — {config.APP_TITLE}",
+            f"Пароль изменён | {config.APP_TITLE}",
             "Пароль от вашего аккаунта изменён. Если это были не вы, срочно свяжитесь с поддержкой.",
         )
         return result
@@ -276,7 +276,7 @@ class AuthService:
                 result = current
             await _send_notice(
                 old_email,
-                f"Почта аккаунта изменена — {config.APP_TITLE}",
+                f"Почта аккаунта изменена | {config.APP_TITLE}",
                 f"Почта вашего аккаунта изменена на {schema.new_email}. Если это были не вы, срочно свяжитесь с поддержкой.",
             )
             return result
@@ -325,7 +325,7 @@ class AuthService:
             await AvatarORM.filter(user_id=current.id).delete()
         await _send_notice(
             old_email,
-            f"Аккаунт удалён — {config.APP_TITLE}",
+            f"Аккаунт удалён | {config.APP_TITLE}",
             "Ваш аккаунт удалён. Если это были не вы, срочно свяжитесь с поддержкой.",
         )
 

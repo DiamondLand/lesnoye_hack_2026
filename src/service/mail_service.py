@@ -112,7 +112,7 @@ class MailService:
     @staticmethod
     def _message(email: str, title: str, text: str, code: str | None = None) -> EmailMessage:
         message = EmailMessage()
-        message["Subject"] = f"{title} — {MailService.BRAND}"
+        message["Subject"] = f"{title} | {MailService.BRAND}"
         message["To"] = email
         plain = text
         if code is not None:

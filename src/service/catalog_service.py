@@ -56,7 +56,7 @@ class CatalogService:
                 place_id=code,
                 kind="region",
                 region_code=code,
-                name=properties["name"],
+                name=properties["name"].replace(" — Югра", " (Югра)"),
                 latitude=center.y,
                 longitude=center.x,
             )

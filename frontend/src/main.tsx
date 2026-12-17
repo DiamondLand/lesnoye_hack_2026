@@ -100,7 +100,7 @@ function App() {
     const expire = () => {
       setAuthenticated(false);
       queryClient.clear();
-      setNotice('Сеанс завершён — войдите снова');
+      setNotice('Сеанс завершён. Войдите снова');
     };
     window.addEventListener('session-expired', expire);
     return () => window.removeEventListener('session-expired', expire);
@@ -186,7 +186,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
     setMenu(false);
     setSearch(false);
     window.scrollTo(0, 0);
-    document.title = `${nav?.title || 'Личный кабинет'} — Пунктир`;
+    document.title = `${nav?.title || 'Личный кабинет'} | Пунктир`;
   }, [location.pathname, nav?.title]);
   if (user.isPending) return <Loading />;
   if (user.error)
@@ -321,7 +321,7 @@ function Workspace({ onLogout }: { onLogout: () => void }) {
             </div>
           </Suspense>
           <footer className="app-footer">
-            <span>Пунктир — ваша история путешествий</span>
+            <span>Ваша история путешествий</span>
             <span>Сохраняйте впечатления, открывайте новое</span>
           </footer>
         </main>

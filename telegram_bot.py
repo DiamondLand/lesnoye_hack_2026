@@ -4,16 +4,20 @@ import asyncio
 import html
 import logging
 import os
+import secrets
+import time
+from dataclasses import dataclass
 from pathlib import Path
 
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.exceptions import TelegramAPIError
-from aiogram.filters import Command
+from aiogram.filters import Command, CommandObject
 from aiogram.types import (
     BotCommand,
     BufferedInputFile,
+    CallbackQuery,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     Message,
@@ -27,6 +31,8 @@ load_dotenv(PROJECT_ROOT / ".env.dev", override=False)
 from src.core import config
 from src.core.lifespan import close_db, init_db
 from src.service.analytics_service import AnalyticsService
+from src.database.auth_models import UserORM
+from src.service.mail_service import MailService
 
 LOGGER = logging.getLogger("punktir.telegram_bot")
 ROUTER = Router()
@@ -65,7 +71,7 @@ def is_admin(message: Message) -> bool:
 def format_summary(data: dict) -> str:
     summary = data["summary"]
     period = data.get("period") or {}
-    period_text = f"{period.get('from') or 'всё время'} — {period.get('to') or 'сейчас'}"
+    period_text = f"{period.get('from') or 'начало наблюдений'} → {period.get('to') or 'сейчас'}"
     lines = [
         "<b>Аналитика Пунктира</b>",
         f"Период: {html.escape(period_text)}",
@@ -83,7 +89,7 @@ def format_summary(data: dict) -> str:
     if destinations:
         lines.extend(["", "<b>Популярные регионы</b>"])
         lines.extend(
-            f"{index}. {html.escape(row['region_name'])} — {row['visits']} посещ."
+            f"{index}. {html.escape(row['region_name'])} · {row['visits']} посещ."
             for index, row in enumerate(destinations, 1)
         )
     return "\n".join(lines)
@@ -131,7 +137,7 @@ async def top_regions_command(message: Message) -> None:
         await message.answer("Пока недостаточно данных для показа регионов")
         return
     text = "<b>Топ регионов</b>\n" + "\n".join(
-        f"{index}. {html.escape(row['region_name'])} — "
+        f"{index}. {html.escape(row['region_name'])} · "
         f"{row['visits']} посещ., {row['unique_travelers']} путешествен."
         for index, row in enumerate(rows, 1)
     )
@@ -147,10 +153,126 @@ async def top_cities_command(message: Message) -> None:
         return await message.answer("Пока недостаточно данных для показа городов")
 
     text = "<b>Топ городов</b>\n" + "\n".join(
-        f"{index}. {html.escape(row['city_name'])} — {row['visits']} посещ."
+        f"{index}. {html.escape(row['city_name'])} · {row['visits']} посещ."
         for index, row in enumerate(rows, 1)
     )
     await message.answer(text)
+
+
+@dataclass(frozen=True)
+class Mailing:
+    token: str
+    expires: float
+    subject: str
+    body: str
+    recipients: list[tuple[int, str]]
+
+
+drafts: dict[int, Mailing] = {}
+mailing_lock = asyncio.Lock()
+FOOTER = 'Отключить рассылку можно в профиле Пунктира в разделе настроек «Письма на почту»'
+
+
+def subscribers():
+    return UserORM.filter(
+        is_deleted=False, settings__is_deleted=False, settings__email_notifications=True,
+        settings__email_opted_in_at__isnull=False,
+    ).exclude(email__iendswith="@telegram.invalid")
+
+
+@ROUTER.message(Command("mailing"))
+async def mailing_command(message: Message, command: CommandObject) -> None:
+    if not await require_admin(message):
+        return
+    if message.chat.type != "private":
+        await message.answer("Создайте рассылку в личном чате с ботом")
+        return
+    subject, _, body = (command.args or "").strip().partition("\n")
+    subject, body = subject.strip(), body.strip()
+    if not subject or not body or len(subject) > 120 or len(body) > 3500 or "\r" in subject:
+        await message.answer(
+            "Пришлите одним сообщением тему до 120 символов и текст до 3500 символов\n\n"
+            "<code>/mailing Новые маршруты\nМы добавили маршруты по Карелии</code>"
+        )
+        return
+    if not config.SMTP_HOST or not config.SMTP_FROM:
+        await message.answer("Отправка почты не настроена. Проверьте SMTP_HOST и SMTP_FROM")
+        return
+    recipients = await subscribers().order_by("id").values_list("id", "email")
+    if not recipients:
+        await message.answer("Нет подписчиков с подключённой почтой")
+        return
+    draft = Mailing(secrets.token_hex(10), time.monotonic() + 900, subject, body, recipients)
+    drafts[message.chat.id] = draft
+
+    def expire(admin: int, token: str) -> None:
+        current = drafts.get(admin)
+        if current and current.token == token:
+            del drafts[admin]
+
+    asyncio.get_running_loop().call_later(900, expire, message.chat.id, draft.token)
+    await message.answer(
+        f"<b>Предпросмотр рассылки</b> · Получателей: {len(recipients)}\n\n"
+        f"<b>{html.escape(subject)} | Пунктир</b>\n\n{html.escape(body)}\n\n"
+        f"<i>{FOOTER}</i>\n\nПодтверждение доступно 15 минут",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="Отправить", callback_data=f"mail:send:{draft.token}"),
+            InlineKeyboardButton(text="Отменить", callback_data=f"mail:cancel:{draft.token}"),
+        ]]),
+    )
+
+
+async def deliver_mailing(draft: Mailing) -> tuple[int, int, int]:
+    sent = skipped = failed = 0
+    for user_id, email in draft.recipients:
+        if not await subscribers().filter(id=user_id, email=email).exists():
+            skipped += 1
+            continue
+        try:
+            await asyncio.to_thread(
+                MailService.send_notice, email, draft.subject, f"{draft.body}\n\n{FOOTER}"
+            )
+            sent += 1
+        except Exception as exc:
+            LOGGER.warning("Mailing delivery failed: %s", type(exc).__name__)
+            failed += 1
+    return sent, skipped, failed
+
+
+@ROUTER.callback_query(F.data.startswith("mail:"))
+async def mailing_action(callback: CallbackQuery) -> None:
+    admin = callback.from_user.id
+    message = callback.message
+    if admin not in ADMIN_IDS or not isinstance(message, Message) or message.chat.id != admin:
+        await callback.answer("Нет доступа", show_alert=True)
+        return
+    draft = drafts.get(admin)
+    action, _, token = callback.data.removeprefix("mail:").partition(":")
+    if not draft or draft.token != token or time.monotonic() >= draft.expires:
+        await callback.answer("Черновик недоступен. Создайте новый через /mailing", show_alert=True)
+        return
+    if action == "cancel":
+        del drafts[admin]
+        await callback.answer()
+        await message.edit_text("Рассылка отменена")
+        return
+    if action != "send" or mailing_lock.locked():
+        await callback.answer("Дождитесь завершения текущей рассылки", show_alert=True)
+        return
+    del drafts[admin]
+    async with mailing_lock:
+        await callback.answer()
+        await message.edit_text(f"Отправляю письма · Получателей: {len(draft.recipients)}")
+        try:
+            sent, skipped, failed = await deliver_mailing(draft)
+        except Exception:
+            LOGGER.exception("Mailing interrupted")
+            await message.edit_text("Рассылка прервана. Часть писем могла быть отправлена")
+            return
+        await message.edit_text(
+            f"<b>Рассылка завершена</b>\n{html.escape(draft.subject)}\n"
+            f"Принято почтовым сервером: {sent}\nПропущено: {skipped}\nОшибок: {failed}"
+        )
 
 
 @ROUTER.message(F.text.startswith("/"))
@@ -174,6 +296,7 @@ async def run() -> None:
         [
             BotCommand(command="analytics_service", description="Аналитика для администраторов"),
             BotCommand(command="stats", description="Краткая статистика"),
+            BotCommand(command="mailing", description="Рассылка подписчикам для администраторов"),
             BotCommand(command="top_regions", description="Популярные регионы"),
             BotCommand(command="top_cities", description="Популярные города"),
         ]

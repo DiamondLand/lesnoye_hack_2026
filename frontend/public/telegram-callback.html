@@ -15,7 +15,7 @@
     window.opener.postMessage(message, location.origin);
     window.close();
   } else {
-    document.body.textContent = message.error || 'Авторизация завершена — закройте это окно';
+    document.body.textContent = message.error || 'Авторизация завершена, закройте это окно';
   }
 </script>
 </body>

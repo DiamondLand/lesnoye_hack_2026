@@ -29,7 +29,7 @@ class ProfileService:
     async def upload_avatar(user: UserORM, file: UploadFile) -> UserORM:
         data = await file.read(MAX_AVATAR_BYTES + 1)
         if len(data) > MAX_AVATAR_BYTES:
-            raise HTTPException(413, "Максимальный размер аватара — 2 МБ")
+            raise HTTPException(413, "Можно загрузить аватар размером до 2 МБ")
         image = await asyncio.to_thread(prepare_avatar, data)
         await AvatarORM.update_or_create(user=user, defaults={"image": image})
         user.avatar_updated_at = datetime.now(UTC)
@@ -53,6 +53,9 @@ class ProfileService:
     @staticmethod
     async def settings(user: UserORM) -> UserSettingsORM:
         settings, _ = await UserSettingsORM.get_or_create(user=user)
+        # Older profiles had notifications on by default, without an opt-in.
+        if settings.email_opted_in_at is None:
+            settings.email_notifications = False
         return settings
 
     @staticmethod
@@ -60,7 +63,11 @@ class ProfileService:
         user: UserORM, schema: SettingsUpdateSchema
     ) -> UserSettingsORM:
         settings = await ProfileService.settings(user)
-        for field, value in schema.model_dump(exclude_unset=True).items():
+        values = schema.model_dump(exclude_unset=True)
+        if "email_notifications" in values:
+            values["email_opted_in_at"] = datetime.now(UTC) if schema.email_notifications else None
+        for field, value in values.items():
             setattr(settings, field, value)
-        await settings.save()
+        if values:
+            await settings.save(update_fields=[*values, "updated_at", "version"])
         return settings
